@@ -1,0 +1,93 @@
+# Meterline — LLM Cost Optimizer
+
+A free web app that takes an LLM workload in plain numbers (or, from day 3, in plain English),
+prices it against current models from six providers, and shows what the same work would cost with
+a cheaper model, prompt caching, batch pricing, routing and committed capacity — with every dollar
+traced to a published price. It is built for engineers and founders who picked a model at launch and
+never revisited it, and it doubles as a lead-generation asset for Meterline's committed-capacity
+business.
+
+Live URL: _added on deploy day (see BUILD_LOG.md)_
+Demo video: _added on day 5_
+
+## Screenshots
+
+| Workload form | Report |
+| --- | --- |
+| ![Workload form](screenshots/01-form.png) | ![Cost report](screenshots/03-report.png) |
+
+| Report on mobile | Pricing sources page |
+| --- | --- |
+| ![Mobile report](screenshots/04-report-mobile.png) | ![Pricing sources](screenshots/05-pricing.png) |
+
+## Quick start
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm run test       # 19 unit tests (cost engine + workload validation)
+npm run lint
+npm run typecheck
+npm run build && npm start
+```
+
+Environment variables: none yet. The plain-English intake (day 3) will need
+`OPENAI_API_KEY` (server-side only) plus `LLM_DAILY_SPEND_CAP_USD`; the lead capture (day 4) will
+need the database and email credentials. Nothing secret is committed and nothing secret is exposed
+to the browser bundle.
+
+## How it works today
+
+1. The form collects one or more workload lines: model, requests per month, average input and output
+   tokens, task type, quality requirement, share of repeated prefix, share of traffic that can wait
+   24 hours. State persists in `localStorage`, so a reload never loses the form.
+2. On submit the workload is validated with Zod and encoded into the report URL.
+3. The report page decodes it, runs the deterministic cost engine, and renders headline numbers,
+   a per-line breakdown, the top three model options per line, and a chart of what each lever
+   contributes.
+
+## Decisions
+
+Five trade-offs made on day 1, and why. (More will be added as the week goes on.)
+
+1. **The workload travels inside the URL instead of a database row.** A base64url payload of the
+   validated workload means a report is shareable and re-runnable before any backend exists, and the
+   report page can be stateless. It costs URL length on very large workloads and it means the public
+   version of a report needs the lead-capture step (day 4) before email and company name are
+   stripped — which is why the payload has never contained them.
+2. **Next.js App Router with TypeScript, no chart library.** The report is a server component that
+   renders real HTML, so the numbers are in the first response and the page is readable without
+   JavaScript. The lever chart is a few divs with widths, which is faster, accessible, and one less
+   dependency than a charting library on a page that has to hit Lighthouse 85 on mobile.
+3. **A single public benchmark index drives quality tiers, per task type.** Every model is placed by
+   its Artificial Analysis Intelligence Index with task-specific thresholds (MODEL_TIERS.md), instead
+   of hand-written opinions per model per task. One number, one source, visible thresholds — and the
+   places where judgment was needed are listed rather than hidden.
+4. **Levers are computed as a pipeline, not as independent percentages.** Each lever is priced on the
+   previous lever's output, so the savings add up to exactly `current − optimised` (a test asserts
+   this). Adding four independent percentages would have been simpler to write and wrong.
+5. **Missing prices are `null`, not estimates.** Where a provider publishes no batch rate for a model
+   (Together) the engine assumes no discount and says so on the page, rather than inventing a
+   plausible number. The same rule applies to cache writes: OpenAI and Anthropic charge them, and the
+   engine models the rewrite per cache window, which is why it will sometimes tell you caching is not
+   worth it.
+
+## Repository layout
+
+```
+src/lib/models.ts       price table, one row per model, with source URL and check date
+src/lib/tiers.ts        benchmark index -> quality tier, per task type
+src/lib/engine.ts       the cost engine: six levers, ordered, no double counting
+src/lib/workload.ts     Zod schema, share-link encoding, defaults
+src/app/page.tsx        landing + workload form
+src/app/report/page.tsx report route (decodes the payload, runs the engine)
+src/app/pricing/page.tsx every price and its source, generated from the price table
+src/components/         form, results view, lever chart, copy-link button
+src/lib/__tests__/      engine and validation tests
+```
+
+## Sources
+
+Prices: each provider's own pricing page, checked 18 December 2026 — see
+[PRICING_SOURCES.md](PRICING_SOURCES.md) and `/pricing`. Quality: Artificial Analysis Intelligence
+Index, read the same day — see [MODEL_TIERS.md](MODEL_TIERS.md).
