@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Meterline">
+  <rect width="64" height="64" rx="14" fill="#2dd4bf"/>
+  <path d="M15 47V17h7.6l9.4 14.6L41.4 17H49v30h-7.2V31.4L32 45.2 22.2 31.4V47z" fill="#070b12"/>
+</svg>
