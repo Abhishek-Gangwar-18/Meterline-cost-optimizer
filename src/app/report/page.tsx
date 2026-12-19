@@ -3,12 +3,42 @@ import type { Metadata } from "next";
 import ResultsView from "@/components/ResultsView";
 import { optimise } from "@/lib/engine";
 import { decodeWorkload } from "@/lib/workload";
+import { formatUsd } from "@/lib/format";
 
-export const metadata: Metadata = {
-  title: "Your LLM cost report — Meterline",
-  description:
-    "What you spend now, which cheaper models would do the job, and what each pricing lever is worth.",
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ d?: string }>;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  const workload = params.d ? decodeWorkload(params.d) : null;
+  if (!workload) {
+    return { title: "Your LLM cost report — Meterline" };
+  }
+
+  const report = optimise(workload);
+  const title = report.alreadyEfficient
+    ? "This LLM workload is already close to the floor — Meterline"
+    : `${formatUsd(report.monthlySaving)}/month of LLM savings — Meterline`;
+  const description = `${formatUsd(report.currentMonthlyCost)}/month today, ${formatUsd(
+    report.optimisedMonthlyCost,
+  )}/month optimised across ${report.lines.length} workload ${
+    report.lines.length === 1 ? "line" : "lines"
+  }. Priced against published rates on 18 December 2026.`;
+  const image = `/api/og?d=${params.d}`;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      type: "article",
+      images: [{ url: image, width: 1200, height: 630, alt: title }],
+    },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  };
+}
 
 export default async function ReportPage({
   searchParams,
@@ -33,5 +63,5 @@ export default async function ReportPage({
     );
   }
 
-  return <ResultsView report={optimise(workload)} />;
+  return <ResultsView report={optimise(workload)} payload={params.d} />;
 }

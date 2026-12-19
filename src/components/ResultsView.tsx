@@ -1,5 +1,6 @@
 import Link from "next/link";
 import CopyLinkButton from "./CopyLinkButton";
+import ShortLinkButton from "./ShortLinkButton";
 import LeverChart from "./LeverChart";
 import { ASSUMPTIONS } from "@/lib/engine";
 import { formatNumber, formatPercent, formatUsd } from "@/lib/format";
@@ -30,7 +31,13 @@ function Stat(props: { label: string; value: string; hint?: string; accent?: boo
   );
 }
 
-export default function ResultsView({ report }: { report: Report }) {
+export default function ResultsView({
+  report,
+  payload,
+}: {
+  report: Report;
+  payload?: string;
+}) {
   return (
     <main id="main" className="mx-auto max-w-4xl px-5 pb-16 pt-8 sm:pt-12">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -261,6 +268,7 @@ export default function ResultsView({ report }: { report: Report }) {
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <CopyLinkButton />
+          {payload ? <ShortLinkButton payload={payload} /> : null}
           <Link className="btn-ghost" href="/">
             Run another estimate
           </Link>
