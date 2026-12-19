@@ -1,5 +1,5 @@
 import Link from "next/link";
-import WorkloadForm from "@/components/WorkloadForm";
+import Estimator from "@/components/Estimator";
 import { MODELS, PROVIDERS } from "@/lib/models";
 
 export default function HomePage() {
@@ -46,7 +46,7 @@ export default function HomePage() {
           lines, because they have different answers.
         </p>
         <div className="mt-5">
-          <WorkloadForm />
+          <Estimator />
         </div>
       </section>
 
