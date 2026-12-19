@@ -16,35 +16,53 @@ Demo video: _added on day 5_
 | --- | --- |
 | ![Workload form](screenshots/01-form.png) | ![Cost report](screenshots/03-report.png) |
 
-| Report on mobile | Pricing sources page |
+| Intake review step | Report on mobile |
 | --- | --- |
-| ![Mobile report](screenshots/04-report-mobile.png) | ![Pricing sources](screenshots/05-pricing.png) |
+| ![Intake review](screenshots/06-intake-review.png) | ![Mobile report](screenshots/04-report-mobile.png) |
+
+| Pricing sources page | Link preview (generated) |
+| --- | --- |
+| ![Pricing sources](screenshots/05-pricing.png) | ![OG card](screenshots/06-og.png) |
 
 ## Quick start
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm run test       # 19 unit tests (cost engine + workload validation)
+npm run test       # 32 unit tests (cost engine, workload validation, intake)
+npm run test:e2e   # 14-check end-to-end script, needs a server on :3100
 npm run lint
 npm run typecheck
 npm run build && npm start
 ```
 
-Environment variables: none yet. The plain-English intake (day 3) will need
-`OPENAI_API_KEY` (server-side only) plus `LLM_DAILY_SPEND_CAP_USD`; the lead capture (day 4) will
-need the database and email credentials. Nothing secret is committed and nothing secret is exposed
-to the browser bundle.
+Environment variables (all server-side, none needed to run the manual form):
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `INTAKE_PROVIDER` | auto | `openai`, `anthropic` or `stub`. `stub` makes no network call and labels itself in the UI |
+| `OPENAI_API_KEY` / `OPENAI_BASE_URL` | — | OpenAI or any OpenAI-compatible endpoint |
+| `ANTHROPIC_API_KEY` | — | Anthropic messages API |
+| `INTAKE_MODEL` | `gpt-6-luna` / `claude-haiku-5.5` | Model used for extraction |
+| `LLM_DAILY_SPEND_CAP_USD` | `5` | Hard ceiling on intake spend per UTC day |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Absolute origin used for OG image URLs |
+
+With no key configured the intake returns a typed "not configured" result and the manual form keeps
+working. Nothing secret is committed and nothing secret reaches the browser bundle.
 
 ## How it works today
 
 1. The form collects one or more workload lines: model, requests per month, average input and output
    tokens, task type, quality requirement, share of repeated prefix, share of traffic that can wait
    24 hours. State persists in `localStorage`, so a reload never loses the form.
-2. On submit the workload is validated with Zod and encoded into the report URL.
-3. The report page decodes it, runs the deterministic cost engine, and renders headline numbers,
+2. Optionally, the same form is filled from a sentence: `/api/intake` calls a model through a
+   provider interface, validates the reply against the Zod schema, retries once with the validation
+   errors, and shows the result for review with guessed fields badged. Any failure falls back to the
+   manual form with a specific message.
+3. On submit the workload is validated with Zod and encoded into the report URL.
+4. The report page decodes it, runs the deterministic cost engine, and renders headline numbers,
    a per-line breakdown, the top three model options per line, and a chart of what each lever
-   contributes.
+   contributes. Its metadata points at a generated OG image that shows the saving.
 
 ## Decisions
 
@@ -66,7 +84,11 @@ Five trade-offs made on day 1, and why. (More will be added as the week goes on.
 4. **Levers are computed as a pipeline, not as independent percentages.** Each lever is priced on the
    previous lever's output, so the savings add up to exactly `current − optimised` (a test asserts
    this). Adding four independent percentages would have been simpler to write and wrong.
-5. **Missing prices are `null`, not estimates.** Where a provider publishes no batch rate for a model
+5. **The intake is an interface, not an import.** `IntakeProvider` has an OpenAI-compatible adapter,
+   an Anthropic adapter and a local stub, so the flow is testable and demoable with no key, and
+   switching vendor is an environment variable rather than a refactor. The stub labels itself in the
+   UI so nobody mistakes it for a real call.
+6. **Missing prices are `null`, not estimates.** Where a provider publishes no batch rate for a model
    (Together) the engine assumes no discount and says so on the page, rather than inventing a
    plausible number. The same rule applies to cache writes: OpenAI and Anthropic charge them, and the
    engine models the rewrite per cache window, which is why it will sometimes tell you caching is not

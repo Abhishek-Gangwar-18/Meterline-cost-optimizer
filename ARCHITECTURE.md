@@ -92,3 +92,50 @@ Caching is the lever with the most hidden arithmetic:
   keyed by report id.
 - Rate limiting moves from in-memory to a shared store (Upstash/Redis or D1) because serverless
   instances do not share memory.
+
+## Plain-English intake (day 2)
+
+```mermaid
+flowchart LR
+  A[Textarea, 1,200 char cap] --> B[POST /api/intake]
+  B --> C{rate limit<br/>8 / 10 min / IP}
+  C -->|over| R1[429, manual form stays]
+  C --> D{daily spend cap}
+  D -->|spent| R2[429, manual form stays]
+  D --> E[Provider adapter<br/>OpenAI-compatible | Anthropic | stub]
+  E -->|8s timeout| R3[504, manual form stays]
+  E --> F[Zod validation]
+  F -->|invalid| G[one repair retry]
+  G -->|still invalid| R4[422, manual form stays]
+  F -->|valid| H[Review step:<br/>editable lines, inferred fields badged]
+  H --> I[Engine]
+```
+
+The provider is an interface, not an import: `openAICompatibleProvider`, `anthropicProvider` and a
+`stubProvider` that makes no network call. The route only ever sees `IntakeProvider`, so switching
+vendors is an environment variable, and the whole flow is testable without a key.
+
+Cost control is layered: input cap → rate limit → daily spend meter → timeout → one repair call
+maximum. The meter is topped up from each response's usage numbers using the same price table the
+report uses, so "cost per call" and "cost in the report" are the same arithmetic.
+
+## Link previews and short links (day 2)
+
+- `/api/og?d=...` renders a 1200×630 card from the same payload as the report: annual saving in the
+  biggest type, the monthly comparison underneath, and the price check date. The report page's
+  `generateMetadata` points `og:image` and `twitter:image` at it, with `summary_large_image`.
+- `POST /api/reports` validates the payload and returns a slug; `/r/[slug]` renders the same report
+  view. The store is an interface (`ReportStore`) with an in-memory implementation today. It is not
+  durable across instances, which the UI says, and the long payload URL stays canonical. The database
+  on day 4 replaces one file.
+- Metadata caveat: Next streams metadata into the body for dynamic pages, so a scraper that only reads
+  `<head>` sees the static segment description and not the dynamic one. OG and Twitter tags are in the
+  document and unfurl correctly in the clients we can test locally.
+
+## Accessibility and performance
+
+Measured with Lighthouse mobile against a production build: 99 performance, 100 accessibility, 100
+best practices on both the landing page and the report. The lever chart is plain elements with widths
+and a text label per bar, so it reads without colour or JavaScript; every input has a real label; the
+intake and share actions announce their state with `aria-live`; the only client JavaScript on the
+report page is the copy and short-link buttons.

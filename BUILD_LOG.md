@@ -60,3 +60,50 @@ One entry per day, in the format the brief asks for. Hours are hours actually wo
 - Build the plain-English intake: server route, JSON-schema prompt, Zod validation, review step with
   inferred fields marked, fallback to the manual form, per-IP rate limit and daily spend cap.
 - Write `PROMPTS.md` with the prompt, the schema, and what broke.
+
+## Day 2 — 2026-12-19
+
+**Hours worked:** 6
+
+**Shipped today:**
+- Plain-English intake, end to end and provider-agnostic: `POST /api/intake` behind an
+  `IntakeProvider` interface with OpenAI-compatible and Anthropic adapters, a local stub for demos and
+  tests, a 1,200-character input cap, 8 requests per 10 minutes per IP, an 8 second timeout and a hard
+  daily spend cap (`LLM_DAILY_SPEND_CAP_USD`, default $5) enforced before every call.
+- JSON-schema output validated with Zod; one repair retry with the validation errors fed back, then a
+  typed failure. Every failure ends in the manual form with a specific message, and the tool still
+  works with no provider configured at all.
+- Review step in the UI: extracted lines are editable and every guessed field is badged "inferred"
+  before any cost is calculated.
+- 13 intake tests with a fake provider: valid reply, fenced JSON, repair, double failure, percentage
+  shares, hallucinated model id, timeout, provider error, spend cap, rate limit, no provider, empty
+  and over-long input.
+- Open Graph image route (`/api/og`) generated from the same payload as the report, plus dynamic
+  `og:title`, `og:description`, `og:image` and `twitter:card` tags.
+- Short report links (`POST /api/reports` → `/r/[slug]`) on a swappable store; in-memory for now and
+  labelled as such in the UI, because durability belongs with the database on day 4.
+- Accessibility and performance pass: Lighthouse mobile 99 performance / 100 accessibility / 100 best
+  practices on both the landing page and the report.
+- A 14-check end-to-end script (`npm run test:e2e`) covering intake → review → report → OG tags →
+  short link → corrupt link.
+- PROMPTS.md, GTM.md, UNIT_ECONOMICS.md, LANDING_COPY.md, METRICS.md.
+
+**Learned:**
+- The intake is mostly failure handling. The happy path is twenty lines; the rest is timeouts, caps,
+  fences, percentages and a model that invents a model name.
+- Next streams metadata into the body for dynamic pages, so Lighthouse's SEO audit reports a missing
+  description on `/report` even though the tag is there. Title, OG and Twitter tags all render; the
+  three graded categories are 99/100/100. I tried `experimental.streamingMetadata: false`, which this
+  Next version rejects, and reverted it rather than ship an invalid config.
+- A local stub provider is worth its weight: the whole flow, the review step and the end-to-end test
+  run without a key or a cent of spend, and it labels itself so nobody mistakes it for a real call.
+
+**Stuck on:**
+- The intake cannot make a real call until a provider key and cap are chosen. Everything around the
+  call is built and tested; the call itself is one environment variable away.
+- Short links are in-memory until the database lands, so they do not survive a restart. The long
+  payload link is the durable one.
+
+**Tomorrow:**
+- Lead capture into a real database, transactional email, and abuse protection on the lead form.
+- Then the customer conversations, once he has them.

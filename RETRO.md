@@ -18,6 +18,11 @@ What that means in practice here, stated plainly:
   under my direction. I set the scope for the day, chose the lever order and the honesty rules (say
   "already efficient" under $50/month rather than invent a saving), and set the assumptions
   (35% routing split, 20% committed discount, peak-rate baseline for DeepSeek).
+- **Day 2 (19 December):** the intake endpoint, providers, limits, schema, review UI, OG image,
+  short links, the end-to-end script and the entrepreneurial documents were drafted the same way.
+  What I decided: the failure ladder (what the user sees at each failure), the 1,200-character cap, the
+  one-repair-then-stop rule, and the choice to label short links as temporary rather than pretend they
+  are durable.
 - **What I have not trusted it with:** the customer conversations (they are mine, with real people),
   the final Google Form submission, and the decision about what goes on my CV.
 - **Review log:** what I read, what I changed, and the errors I caught are recorded below as the week
