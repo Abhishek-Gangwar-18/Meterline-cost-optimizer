@@ -43,6 +43,9 @@ await page.getByRole("button", { name: /Calculate my savings/ }).click();
 await page.waitForURL(/\/report/);
 await page.waitForTimeout(600);
 await page.screenshot({ path: `${OUT}/03-report.png`, fullPage: true });
+await page
+  .locator('section[aria-labelledby="lead-heading"]')
+  .screenshot({ path: `${OUT}/07-lead-capture.png` });
 console.log("report url:", page.url());
 
 const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true });

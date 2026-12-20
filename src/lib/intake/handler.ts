@@ -273,7 +273,7 @@ export async function runIntake(
   };
 }
 
-export function providerFromEnv(env: NodeJS.ProcessEnv = process.env): IntakeProvider | null {
+export function providerFromEnv(env: Record<string, string | undefined> = process.env): IntakeProvider | null {
   const modelIds = MODEL_IDS;
   const explicit = env.INTAKE_PROVIDER;
 

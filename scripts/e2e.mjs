@@ -67,7 +67,19 @@ const html = await page.content();
 check("og:image present", /property="og:image"/.test(html));
 check("twitter card present", /name="twitter:card"/.test(html) && /summary_large_image/.test(html));
 
-// 5. Short link round trip.
+// 5. Lead capture.
+await page.getByLabel("Email", { exact: true }).fill("dev@example.com");
+await page.getByLabel(/Company/).fill("Acme");
+await page.getByRole("button", { name: /Email me the report/ }).click();
+let leadSaved = true;
+try {
+  await page.getByRole("heading", { name: "Saved" }).waitFor({ timeout: 10000 });
+} catch {
+  leadSaved = false;
+}
+check("lead capture saves the report", leadSaved);
+
+// 6. Short link round trip.
 const payload = new URL(page.url()).searchParams.get("d");
 const created = await ctx.request.post(`${BASE}/api/reports`, { data: { d: payload } });
 const createdBody = await created.json();
@@ -78,7 +90,7 @@ if (createdBody.slug) {
   check("short link renders the report", response?.status() === 200 && /\$/.test(await shortPage.locator("h1").first().innerText()));
 }
 
-// 6. A corrupted payload falls back instead of crashing.
+// 7. A corrupted payload falls back instead of crashing.
 const broken = await ctx.newPage();
 const brokenResponse = await broken.goto(`${BASE}/report?d=not-a-payload`, { waitUntil: "networkidle" });
 check("corrupt link handled", brokenResponse?.status() === 200 && /did not decode/.test(await broken.locator("h1").innerText()));
