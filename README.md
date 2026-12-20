@@ -154,6 +154,12 @@ src/components/         form, results view, lever chart, copy-link button
 src/lib/__tests__/      engine and validation tests
 ```
 
+## Deploying
+
+`DEPLOY.md` has the production checklist, the exact Vercel steps, every environment variable, the
+Supabase schema and the post-deploy smoke check (`npm run smoke -- https://your-domain`). The checklist
+marks which claims are proven and which still need a real provider, a real database and a real inbox.
+
 ## Sources
 
 Prices: each provider's own pricing page, checked 18 December 2026 — see

@@ -130,6 +130,10 @@ One entry per day, in the format the brief asks for. Hours are hours actually wo
 - End-to-end script extended to 15 checks, including lead capture.
 - README rewritten with a run-it-locally path that needs no keys, and a table of one config switch per
   provider; `.env.example` added with names only.
+- `DEPLOY.md`: the production checklist (what is proven and what is not), exact Vercel steps, every
+  environment variable, the Supabase schema, the Resend and provider-key steps, and the two-minute
+  post-deploy check. Plus `npm run smoke -- <url>`, a script that proves a deployment end to end and
+  exits non-zero when it does not.
 
 **Learned:**
 - The interesting part of lead capture is the failure ladder, not the happy path: store first, email
