@@ -16,9 +16,9 @@ Demo video: _added on day 5_
 | --- | --- |
 | ![Workload form](screenshots/01-form.png) | ![Cost report](screenshots/03-report.png) |
 
-| Intake review step | Report on mobile |
+| Intake review step | Lead capture on the report |
 | --- | --- |
-| ![Intake review](screenshots/06-intake-review.png) | ![Mobile report](screenshots/04-report-mobile.png) |
+| ![Intake review](screenshots/06-intake-review.png) | ![Lead capture](screenshots/07-lead-capture.png) |
 
 | Pricing sources page | Link preview (generated) |
 | --- | --- |
@@ -29,11 +29,50 @@ Demo video: _added on day 5_
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm run test       # 32 unit tests (cost engine, workload validation, intake)
-npm run test:e2e   # 14-check end-to-end script, needs a server on :3100
+npm run test       # 45 unit tests (engine, workload, intake, leads, stores)
+npm run test:e2e   # 15-check end-to-end script, needs a server on :3100
 npm run lint
 npm run typecheck
 npm run build && npm start
+```
+
+### Run it locally with no keys
+
+```bash
+npm install
+INTAKE_PROVIDER=stub npm run dev      # stub = no model call, no cost, labelled in the UI
+```
+
+That gives you the whole product: manual form, plain-English intake with review and fallback, the
+report, the OG card, lead capture, and a short link that survives a restart. Leads are appended to
+`.data/leads.jsonl`, emails to `.data/outbox.jsonl`, short links to `.data/reports.jsonl`. Nothing
+leaves the machine, and the API reports `"email": "logged"` rather than pretending a message was sent.
+
+### Configuration, one switch per provider
+
+| Concern | Default | Production switch |
+| --- | --- | --- |
+| Lead store | `file` (JSONL in `DATA_DIR`) | `LEAD_STORE=supabase` + `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` |
+| Email | `log` (writes `outbox.jsonl`) | `RESEND_API_KEY` + `EMAIL_FROM` |
+| Short links | `file` (JSONL in `DATA_DIR`) | `REPORT_STORE=memory` for tests; a shared store plugs into `ReportStore` |
+| Intake model | `stub` when nothing is set | `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` (+ `INTAKE_MODEL`) |
+
+Supabase table for the lead store:
+
+```sql
+create table leads (
+  id uuid primary key,
+  email text not null,
+  company text,
+  role text,
+  spend_band text,
+  wants_call boolean default false,
+  payload_hash text not null,
+  monthly_saving numeric,
+  annual_saving numeric,
+  created_at timestamptz default now()
+);
+create index leads_email_hash_idx on leads (email, payload_hash);
 ```
 
 Environment variables (all server-side, none needed to run the manual form):
@@ -45,7 +84,12 @@ Environment variables (all server-side, none needed to run the manual form):
 | `ANTHROPIC_API_KEY` | — | Anthropic messages API |
 | `INTAKE_MODEL` | `gpt-6-luna` / `claude-haiku-5.5` | Model used for extraction |
 | `LLM_DAILY_SPEND_CAP_USD` | `5` | Hard ceiling on intake spend per UTC day |
-| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Absolute origin used for OG image URLs |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Absolute origin used for OG image URLs and email links |
+| `LEAD_STORE` | `file` | `file`, `memory` or `supabase` |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | — | PostgREST insert for leads |
+| `RESEND_API_KEY` / `EMAIL_FROM` | — | Real transactional email |
+| `REPORT_STORE` | `file` | `file` or `memory` |
+| `DATA_DIR` | `.data` | Where the JSONL files live |
 
 With no key configured the intake returns a typed "not configured" result and the manual form keeps
 working. Nothing secret is committed and nothing secret reaches the browser bundle.
@@ -60,7 +104,9 @@ working. Nothing secret is committed and nothing secret reaches the browser bund
    errors, and shows the result for review with guessed fields badged. Any failure falls back to the
    manual form with a specific message.
 3. On submit the workload is validated with Zod and encoded into the report URL.
-4. The report page decodes it, runs the deterministic cost engine, and renders headline numbers,
+4. After the results, an optional email capture stores the lead (file or Supabase), sends the link
+   (Resend, or a logged outbox locally) and offers a call when the saving is large enough.
+5. The report page decodes it, runs the deterministic cost engine, and renders headline numbers,
    a per-line breakdown, the top three model options per line, and a chart of what each lever
    contributes. Its metadata points at a generated OG image that shows the saving.
 

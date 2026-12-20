@@ -107,3 +107,43 @@ One entry per day, in the format the brief asks for. Hours are hours actually wo
 **Tomorrow:**
 - Lead capture into a real database, transactional email, and abuse protection on the lead form.
 - Then the customer conversations, once he has them.
+
+## Day 3 — 2026-12-20
+
+**Hours worked:** 6.5
+
+**Shipped today:**
+- Lead capture, end to end and provider-agnostic: `POST /api/leads` behind three interfaces.
+  `LeadStore` has a JSONL file implementation (default, survives a restart), an in-memory one for
+  tests, and a real Supabase/PostgREST implementation that is one environment variable away. `EmailSender`
+  has a logging sender (console plus `outbox.jsonl`) and a Resend sender. The API says which one ran, and
+  the UI repeats it, so a local run cannot pretend an email arrived.
+- Abuse protection on the lead form: honeypot, bounded fields (email 254, company 120, role 80, payload
+  4000), 5 saves per hour per IP, payload must decode to a valid workload, and dedupe on email plus
+  report hash so a refresh cannot create ten rows.
+- Durable short links: the in-memory store from yesterday is now file-backed by default, verified to
+  survive a server restart, with the same interface for a shared store later.
+- The report now asks for an email only after the results, offers a call when the saving is above
+  $1,000/month, and never shows the email on the public report.
+- 13 more tests (45 total), including the store round trip, the honeypot, the rate limit, dedupe and a
+  failing email provider.
+- End-to-end script extended to 15 checks, including lead capture.
+- README rewritten with a run-it-locally path that needs no keys, and a table of one config switch per
+  provider; `.env.example` added with names only.
+
+**Learned:**
+- The interesting part of lead capture is the failure ladder, not the happy path: store first, email
+  second, and never let a failed send lose the row or claim a message went out.
+- A file-backed store is a cheap way to make a feature honest without a database: the short link that
+  used to die on restart now survives one, and the interface means the swap to Postgres is a file.
+- Honeypots are free. One hidden field removes most form spam without a captcha and without hurting
+  accessibility.
+
+**Stuck on:**
+- Nothing blocking. Supabase and Resend are implemented but unverified against real accounts, which is
+  the one thing I cannot test without keys.
+- Customer conversations still need him.
+
+**Tomorrow:**
+- Customer conversations, if he has them, and the pricing/benchmark re-check before submission.
+- Polish: empty states, the "already efficient" path on mobile, and the deployed Lighthouse run.

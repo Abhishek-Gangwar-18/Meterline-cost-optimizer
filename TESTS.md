@@ -4,17 +4,17 @@ Run everything:
 
 ```bash
 npm install
-npm run test        # 32 unit tests (vitest)
+npm run test        # 45 unit tests (vitest)
 npm run lint
 npm run typecheck
 npm run build
-# with a server running on :3100 (INTAKE_PROVIDER=stub npm start)
+# with a server running (INTAKE_PROVIDER=stub DATA_DIR=.data npm start)
 BASE_URL=http://127.0.0.1:3100 npm run test:e2e
 ```
 
-32 unit tests across 3 files, plus a 14-check end-to-end script. The cost engine and the intake
-handler are pure functions with injected dependencies, so both are tested directly, without a browser
-or a network.
+45 unit tests across 5 files, plus a 15-check end-to-end script. The cost engine, the intake handler
+and the lead handler are pure functions with injected dependencies, so every branch is tested without a
+browser, a network call or a key.
 
 ## `src/lib/__tests__/engine.test.ts` — 13 tests
 
@@ -53,64 +53,80 @@ or a network.
 
 ## `src/lib/__tests__/workload.test.ts` — 6 tests
 
-### Workload validation (4)
-
 | Test | What it proves |
 | --- | --- |
 | accepts a well-formed intake payload | a realistic two-line LLM-shaped payload passes |
 | rejects a share outside 0-1 and a negative token count | `prefixShare: 1.4` and `avgInputTokens: -5` both fail |
 | rejects a model id that is not in the price table | an invented model id cannot reach the engine |
 | rejects an empty workload | zero lines fails |
-
-### Share link encoding (2)
-
-| Test | What it proves |
-| --- | --- |
 | round-trips a workload through the URL-safe payload | encode → decode returns an identical workload |
 | returns null for a corrupted link instead of throwing | a truncated link renders the friendly page, not a 500 |
 
 ## `src/lib/__tests__/intake.test.ts` — 13 tests
 
-These are the "validating LLM output" tests the brief asks for: the handler is exercised with a fake
-provider, so every branch is covered without a key or a network call.
+The "validating LLM output" tests: the handler runs against a fake provider, so every branch is
+covered with no key and no network.
 
 | Test | What it proves |
 | --- | --- |
-| returns validated workload lines and marks the fields the model guessed | a good reply becomes engine-ready lines plus an `inferred` map |
+| returns validated workload lines and marks inferred fields | a good reply becomes engine-ready lines plus an `inferred` map |
 | accepts JSON wrapped in markdown fences | models fence JSON even when told not to |
 | retries once with the validation errors, then succeeds | the repair pass works and is used exactly once |
-| falls back when the reply is still invalid after the repair | 422 `invalid`, and the provider was called twice, not in a loop |
-| rejects a schema-valid object that breaks the rules, e.g. shares as percentages | `prefixShare: 50` is caught rather than multiplying the maths by 100 |
+| falls back when the reply is still invalid after the repair | 422 `invalid`, provider called twice, not in a loop |
+| rejects shares expressed as percentages | `prefixShare: 50` is caught instead of multiplying the maths by 100 |
 | rejects a model id that is not in the price table | a hallucinated model cannot reach the engine |
 | times out instead of hanging when the provider never answers | 504 within the timeout, even for a provider that ignores the abort signal |
 | reports a provider error without pretending to have a result | 502 `provider_error` |
 | refuses to call the provider once the daily cap is spent | 429 `capped`, provider called zero times |
-| records spend after a call and stops at the cap on a later request | the meter is topped up from usage and enforced |
+| records spend after a call and stops at the cap later | the meter is topped up from usage and enforced |
 | rate limits one connection without affecting another | 8 per 10 minutes per IP, independent keys |
 | says the feature is unavailable when no provider is configured | 503 `no_provider` |
-| rejects an empty description and an over-long one before any provider call | 400 for both, zero provider calls |
+| rejects empty and over-long descriptions before any provider call | 400 for both, zero provider calls |
 
-## End-to-end — `scripts/e2e.mjs` (14 checks)
+## `src/lib/__tests__/leads.test.ts` — 10 tests
 
-Run against a live server: `BASE_URL=http://127.0.0.1:3100 npm run test:e2e`. Needs
-`INTAKE_PROVIDER=stub` for the intake half.
+| Test | What it proves |
+| --- | --- |
+| stores a valid lead and sends one email with the report link | the happy path writes one row and one message with the absolute report URL |
+| rejects a malformed email before touching the store | 400, store untouched |
+| rejects a payload that is not a valid report | 400 `bad_report`, no email |
+| silently drops a bot that fills the honeypot | 200 with `email: skipped`, nothing stored |
+| rate limits one connection to five saves an hour | third request under a limit of 2 gets 429 |
+| does not store or resend when the same email saves the same report twice | one row, one email, `duplicate: true` |
+| keeps the lead and tells the truth when the email provider fails | 200, `email: skipped`, the row is stored |
+| returns 503 when the store itself fails | a broken store is reported, not swallowed |
+| persists leads to disk and reads them back in a new instance | `FileLeadStore` survives a restart |
+| writes an outbox entry when the email sender only logs | `LogEmailSender` returns `logged` and appends to `outbox.jsonl` |
 
-Checks: landing page renders intake and manual form; intake returns a review step; inferred fields are
-marked; extracted lines land in the form; report headline contains a figure; three headline stats;
-`og:image` and `twitter:card` present; short link created (201); short link renders the report; a
-corrupt payload renders the friendly page; no page errors.
+## `src/lib/__tests__/report-store.test.ts` — 3 tests
 
-## Still to come
+| Test | What it proves |
+| --- | --- |
+| keeps a short link alive across a restart when backed by a file | `FileReportStore` reloads from disk in a new instance |
+| expires a memory entry after its TTL | `MemoryReportStore` honours its TTL |
+| picks the store from the environment | `REPORT_STORE=memory` overrides the file default |
 
-- Lead capture tests: validation, rate limit, duplicate email, public report strips email (day 4).
-- A Lighthouse budget check in CI once the deployed URL exists (day 5).
+## End-to-end — `scripts/e2e.mjs` (15 checks)
+
+`BASE_URL=http://127.0.0.1:3100 npm run test:e2e`, against a server started with
+`INTAKE_PROVIDER=stub`. Checks: landing renders intake and manual form; intake returns a review step;
+inferred fields marked; extracted lines land in the form; report headline has a figure; three headline
+stats; `og:image` and `twitter:card` present; lead capture saves the report; short link created (201);
+short link renders the report; corrupt payload renders the friendly page; no page errors.
 
 ## Current results
 
-- `npm run test`: 32 passed.
+- `npm run test`: 45 passed.
 - `npm run lint`, `npm run typecheck`, `npm run build`: clean.
-- Lighthouse mobile (local production build): home 99 performance / 100 accessibility / 100 best
-  practices; report 99 / 100 / 100. SEO is 100 on static pages and 90 on the dynamic report page,
-  because Next streams metadata into the body for dynamic pages. Performance, accessibility and best
-  practices are the three the brief grades.
-- `npm run test:e2e`: all 14 checks pass.
+- Lighthouse mobile on a production build: landing 99 performance / 100 accessibility / 100 best
+  practices / 100 SEO; report 99 / 100 / 100, SEO 90 because Next streams metadata into the body for
+  dynamic pages. The three categories the brief grades are the first three.
+- `npm run test:e2e`: 15 of 15 checks pass.
+- Short links verified to survive a server restart; leads verified in `leads.jsonl` and the logged
+  email in `outbox.jsonl`.
+
+## Still to come
+
+- A Lighthouse budget check in CI once the deployed URL exists.
+- A test that the public report never renders the captured email (the payload never contains it, and
+  the lead store is not read by the report page; worth asserting once the durable store lands).

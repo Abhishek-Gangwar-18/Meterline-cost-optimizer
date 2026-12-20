@@ -139,3 +139,50 @@ best practices on both the landing page and the report. The lever chart is plain
 and a text label per bar, so it reads without colour or JavaScript; every input has a real label; the
 intake and share actions announce their state with `aria-live`; the only client JavaScript on the
 report page is the copy and short-link buttons.
+
+## Lead capture and storage (day 3)
+
+```mermaid
+flowchart LR
+  A[Lead form on the report] --> B[POST /api/leads]
+  B --> C{honeypot filled?}
+  C -->|yes| Z[200, nothing stored]
+  C --> D{Zod validation<br/>email, lengths, spend band}
+  D -->|invalid| E[400]
+  D --> F{5 per hour per IP}
+  F -->|over| G[429]
+  F --> H{payload decodes?}
+  H -->|no| I[400]
+  H --> J[engine: savings for the email]
+  J --> K{seen before?}
+  K -->|yes| L[200 duplicate, no second email]
+  K -->|no| M[LeadStore.save]
+  M --> N[EmailSender.send]
+  N --> O[200 with email: sent | logged | skipped]
+```
+
+Three interfaces keep the vendor decision out of the product:
+
+- `LeadStore`: `FileLeadStore` (JSONL in `DATA_DIR`, survives a restart on one box),
+  `MemoryLeadStore` (tests), `SupabaseLeadStore` (PostgREST insert with the service role key). The
+  Supabase implementation is real code, not a stub: it checks for a duplicate by email plus payload
+  hash and inserts with `Prefer: return=minimal`.
+- `EmailSender`: `LogEmailSender` (console plus `outbox.jsonl`, returns `logged`),
+  `ResendEmailSender` (returns `sent`). The API response carries which one ran, and the UI repeats it,
+  so a local deployment cannot claim an email arrived.
+- `ReportStore`: `FileReportStore` (default, durable across restarts) and `MemoryReportStore`. Short
+  links now survive a redeploy on a single instance; a multi-instance deployment swaps in a shared
+  store behind the same interface.
+
+Abuse protection on this endpoint, in the order it is applied: honeypot (silent drop), Zod bounds on
+every field (email ≤254, company ≤120, role ≤80, payload ≤4000), 5 saves per hour per IP, payload must
+decode to a valid workload, and dedupe on email plus report hash so a refresh cannot create ten rows.
+A failed email never loses the lead: the row is stored first, and the response says the email did not
+go out.
+
+## What a real deployment still needs
+
+1. `NEXT_PUBLIC_SITE_URL` set, or OG image URLs and email links point at localhost.
+2. A shared lead store for more than one instance (Supabase or D1 behind `LeadStore`).
+3. `RESEND_API_KEY` and a verified `EMAIL_FROM`.
+4. A read/write volume for `DATA_DIR` if the file stores are kept, or the shared store above.
