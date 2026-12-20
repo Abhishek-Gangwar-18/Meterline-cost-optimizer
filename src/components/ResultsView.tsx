@@ -1,5 +1,6 @@
 import Link from "next/link";
 import CopyLinkButton from "./CopyLinkButton";
+import LeadCapture from "./LeadCapture";
 import ShortLinkButton from "./ShortLinkButton";
 import LeverChart from "./LeverChart";
 import { ASSUMPTIONS } from "@/lib/engine";
@@ -257,6 +258,16 @@ export default function ResultsView({
           </ul>
         </div>
       </section>
+
+      {payload ? (
+        <div className="mt-10">
+          <LeadCapture
+            payload={payload}
+            monthlySaving={report.monthlySaving}
+            meterlineWorthy={report.meterlineWorthy}
+          />
+        </div>
+      ) : null}
 
       <section className="mt-10 card p-5" aria-labelledby="share-heading">
         <h2 id="share-heading" className="text-base font-semibold text-white">
