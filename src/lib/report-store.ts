@@ -1,15 +1,23 @@
+import { appendFile, mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+
 /**
  * Report storage for short links.
  *
  * The interface is the point: a slug maps to a validated workload payload, and
- * the store behind it is swappable. Today it is an in-memory map with a TTL,
- * which is honest for a single long-running server and not durable across
- * instances — so the UI labels short links as temporary and the long payload URL
- * stays the canonical share link. When the database lands (lead capture), this
- * file gains a Postgres/D1 implementation and nothing else changes.
+ * the store behind it is swappable. Two implementations ship:
+ *
+ * - MemoryReportStore: fast, dies with the process. Used by tests and available
+ *   with REPORT_STORE=memory.
+ * - FileReportStore: append-only JSONL in DATA_DIR, reloaded on boot, so short
+ *   links survive a restart on a single box. This is the default.
+ *
+ * A multi-instance deployment needs a shared store (Postgres or D1) behind the
+ * same interface; that arrives with the lead database.
  */
 
 export interface ReportStore {
+  readonly name: string;
   put(payload: string): Promise<string>;
   get(slug: string): Promise<string | null>;
 }
@@ -27,12 +35,13 @@ function makeSlug(length = 10): string {
 }
 
 export class MemoryReportStore implements ReportStore {
-  private entries = new Map<string, { payload: string; createdAt: number }>();
+  readonly name: string = "memory";
+  protected entries = new Map<string, { payload: string; createdAt: number }>();
 
   constructor(
-    private readonly ttlMs = 7 * 24 * 60 * 60 * 1000,
-    private readonly maxEntries = 2000,
-    private readonly now: () => number = () => Date.now(),
+    protected readonly ttlMs = 7 * 24 * 60 * 60 * 1000,
+    protected readonly maxEntries = 2000,
+    protected readonly now: () => number = () => Date.now(),
   ) {}
 
   async put(payload: string): Promise<string> {
@@ -65,4 +74,69 @@ export class MemoryReportStore implements ReportStore {
   }
 }
 
-export const reportStore: ReportStore = new MemoryReportStore();
+export class FileReportStore extends MemoryReportStore {
+  readonly name = "file";
+  private loaded = false;
+  private writable = true;
+
+  constructor(
+    private readonly dir = process.env.DATA_DIR ?? ".data",
+    ttlMs?: number,
+    maxEntries?: number,
+    now?: () => number,
+  ) {
+    super(ttlMs, maxEntries, now);
+  }
+
+  private get path(): string {
+    return join(this.dir, "reports.jsonl");
+  }
+
+  private async load(): Promise<void> {
+    if (this.loaded) return;
+    this.loaded = true;
+    try {
+      const raw = await readFile(this.path, "utf8");
+      for (const line of raw.split("\n")) {
+        if (!line.trim()) continue;
+        try {
+          const row = JSON.parse(line) as { slug: string; payload: string; createdAt: number };
+          this.entries.set(row.slug, { payload: row.payload, createdAt: row.createdAt });
+        } catch {
+          // Skip a torn line rather than failing the whole store.
+        }
+      }
+    } catch {
+      // No file yet.
+    }
+  }
+
+  override async put(payload: string): Promise<string> {
+    await this.load();
+    const slug = await super.put(payload);
+    const entry = this.entries.get(slug);
+    if (this.writable && entry) {
+      try {
+        await mkdir(this.dir, { recursive: true });
+        await appendFile(this.path, `${JSON.stringify({ slug, ...entry })}\n`, "utf8");
+      } catch {
+        // Read-only filesystem (some serverless runtimes): keep working in
+        // memory for this instance rather than failing the request.
+        this.writable = false;
+      }
+    }
+    return slug;
+  }
+
+  override async get(slug: string): Promise<string | null> {
+    await this.load();
+    return super.get(slug);
+  }
+}
+
+export function reportStoreFromEnv(env: Record<string, string | undefined> = process.env): ReportStore {
+  if (env.REPORT_STORE === "memory") return new MemoryReportStore();
+  return new FileReportStore(env.DATA_DIR);
+}
+
+export const reportStore: ReportStore = reportStoreFromEnv();
