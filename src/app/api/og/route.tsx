@@ -1,7 +1,8 @@
 import { ImageResponse } from "next/og";
 import { decodeWorkload } from "@/lib/workload";
 import { optimise } from "@/lib/engine";
-import { formatUsd } from "@/lib/format";
+import { formatLongDate, formatUsd } from "@/lib/format";
+import { PRICES_CHECKED_AT } from "@/lib/models";
 
 export const runtime = "nodejs";
 
@@ -101,7 +102,7 @@ export async function GET(request: Request) {
               ? `${formatUsd(report.currentMonthlyCost)}/mo now → ${formatUsd(report.optimisedMonthlyCost)}/mo optimised (${share}% lower)`
               : "Price a workload against 21 models in six providers"}
           </div>
-          <div style={{ display: "flex" }}>Prices checked 18 Dec 2026</div>
+          <div style={{ display: "flex" }}>Prices checked {formatLongDate(PRICES_CHECKED_AT)}</div>
         </div>
       </div>
     ),

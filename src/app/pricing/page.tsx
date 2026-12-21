@@ -119,7 +119,7 @@ export default function PricingPage() {
           >
             Artificial Analysis Intelligence Index
           </a>
-          , read on 18 December 2026. The index is turned into a tier per task type with the
+          , read on 21 December 2026. The index is turned into a tier per task type with the
           thresholds in MODEL_TIERS.md, because &ldquo;good enough&rdquo; is a different bar for
           tagging tickets than for editing a codebase.
         </p>

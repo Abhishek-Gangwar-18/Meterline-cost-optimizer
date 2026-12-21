@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Estimator from "@/components/Estimator";
-import { MODELS, PROVIDERS } from "@/lib/models";
+import { MODELS, PRICES_CHECKED_AT, PROVIDERS } from "@/lib/models";
+import { formatLongDate } from "@/lib/format";
 
 export default function HomePage() {
   return (
@@ -17,7 +18,7 @@ export default function HomePage() {
           <span className="chip">Cost Optimizer</span>
         </div>
         <span className="hidden text-xs text-slate-400 sm:block">
-          {MODELS.length} models · {PROVIDERS.length} providers · prices checked 18 Dec 2026
+          {MODELS.length} models · {PROVIDERS.length} providers · prices checked {formatLongDate(PRICES_CHECKED_AT)}
         </span>
       </header>
 
@@ -74,8 +75,9 @@ export default function HomePage() {
 
       <footer className="mt-14 border-t border-white/10 pt-6 text-xs text-slate-400">
         <p>
-          Prices come from each provider&apos;s own pricing page and were checked on 18 December
-          2026. Quality tiers use the Artificial Analysis Intelligence Index.{" "}
+          Prices come from each provider&apos;s own pricing page and were checked on{" "}
+          {formatLongDate(PRICES_CHECKED_AT)}. Quality tiers use the Artificial Analysis Intelligence
+          Index.{" "}
           <Link className="underline decoration-white/20 underline-offset-4 hover:text-slate-300" href="/pricing">
             See every source
           </Link>

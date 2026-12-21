@@ -4,7 +4,8 @@ import LeadCapture from "./LeadCapture";
 import ShortLinkButton from "./ShortLinkButton";
 import LeverChart from "./LeverChart";
 import { ASSUMPTIONS } from "@/lib/engine";
-import { formatNumber, formatPercent, formatUsd } from "@/lib/format";
+import { PRICES_CHECKED_AT } from "@/lib/models";
+import { formatLongDate, formatNumber, formatPercent, formatUsd } from "@/lib/format";
 import { QUALITY_LABELS, TASK_LABELS, TIER_LABELS } from "@/lib/tiers";
 import type { Report } from "@/lib/types";
 
@@ -65,7 +66,8 @@ export default function ResultsView({
         </h1>
         <p className="mt-2 text-sm text-slate-400">
           {report.lines.length} workload {report.lines.length === 1 ? "line" : "lines"} priced against
-          current list rates, checked 18 December 2026. All arithmetic, no estimates.
+          current list rates, checked {formatLongDate(PRICES_CHECKED_AT)}. All arithmetic, no
+          estimates.
         </p>
       </section>
 
@@ -249,7 +251,7 @@ export default function ResultsView({
               publishes a discount for the model.
             </li>
             <li>
-              Prices and benchmark scores were read on 18 December 2026.{" "}
+              Prices and benchmark scores were read on {formatLongDate(PRICES_CHECKED_AT)}.{" "}
               <Link className="underline decoration-white/20 underline-offset-4 hover:text-slate-200" href="/pricing">
                 Every source
               </Link>

@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import ResultsView from "@/components/ResultsView";
 import { optimise } from "@/lib/engine";
 import { decodeWorkload } from "@/lib/workload";
-import { formatUsd } from "@/lib/format";
+import { formatLongDate, formatUsd } from "@/lib/format";
+import { PRICES_CHECKED_AT } from "@/lib/models";
 
 export async function generateMetadata({
   searchParams,
@@ -24,7 +25,7 @@ export async function generateMetadata({
     report.optimisedMonthlyCost,
   )}/month optimised across ${report.lines.length} workload ${
     report.lines.length === 1 ? "line" : "lines"
-  }. Priced against published rates on 18 December 2026.`;
+  }. Priced against published rates on ${formatLongDate(PRICES_CHECKED_AT)}.`;
   const image = `/api/og?d=${params.d}`;
 
   return {

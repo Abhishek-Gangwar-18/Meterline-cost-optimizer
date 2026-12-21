@@ -4,16 +4,24 @@ import type { Model, ProviderId } from "./types";
  * Model catalogue.
  *
  * Every price below was read from the provider's own pricing page on
- * 2026-12-18 (see PRICING_SOURCES.md for the full list and the exact rows).
+ * 2026-12-21 (see PRICING_SOURCES.md for the full list and the exact rows).
  * Nothing here is estimated: where a provider does not publish a number the
  * field is null and the engine treats the lever as unavailable for that model.
  *
  * `intelligenceIndex` is the Artificial Analysis Intelligence Index read from
- * https://artificialanalysis.ai/leaderboards/models on 2026-12-18. It drives
+ * https://artificialanalysis.ai/leaderboards/models on 2026-12-21. It drives
  * tier placement per task type (see tiers.ts and MODEL_TIERS.md).
+ *
+ * Re-checked on 21 December: the index moved down by roughly three points for
+ * every model in the same reading, which looks like a renormalisation rather
+ * than a quality change, so the tier thresholds moved with it (see tiers.ts).
+ * Three Together models (Qwen4 Max, Qwen3.7 Plus, Qwen3.8 Flash) had dropped off
+ * Together's serverless price list and were replaced with models that are on it
+ * today.
  */
 
-const CHECKED_AT = "2026-12-18";
+export const PRICES_CHECKED_AT = "2026-12-21";
+const CHECKED_AT = PRICES_CHECKED_AT;
 
 const OPENAI_SRC = "https://platform.openai.com/docs/pricing";
 const ANTHROPIC_SRC = "https://docs.claude.com/en/docs/about-claude/pricing";
@@ -31,6 +39,9 @@ export const PROVIDER_LABELS: Record<ProviderId, string> = {
   together: "Together (open weights)",
 };
 
+const TOGETHER_BATCH_NOTE =
+  "Together runs a batch API with discounts on selected models, but no per-model batch rate was published on its pricing page at the check date, so the engine assumes no batch discount here rather than inventing one.";
+
 export const MODELS: Model[] = [
   // ---------------------------------------------------------------- OpenAI
   {
@@ -46,7 +57,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: 30,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 64,
+    intelligenceIndex: 61,
     sourceUrl: OPENAI_SRC,
     checkedAt: CHECKED_AT,
     note: "Short-context Standard rates. Cached input $0.40; 30-minute cache write $10.00.",
@@ -64,7 +75,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: 30,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 57,
+    intelligenceIndex: 54,
     sourceUrl: OPENAI_SRC,
     checkedAt: CHECKED_AT,
     note: "Cached input $0.10; 30-minute cache write $2.50.",
@@ -82,7 +93,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: 30,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 51,
+    intelligenceIndex: 47,
     sourceUrl: OPENAI_SRC,
     checkedAt: CHECKED_AT,
     note: "Cached input $0.05; 30-minute cache write $1.25.",
@@ -100,7 +111,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: 30,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 28,
+    intelligenceIndex: 24,
     sourceUrl: OPENAI_SRC,
     checkedAt: CHECKED_AT,
     note: "Cached input $0.01; 30-minute cache write $0.125.",
@@ -120,7 +131,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: 5,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 65,
+    intelligenceIndex: 62,
     sourceUrl: ANTHROPIC_SRC,
     checkedAt: CHECKED_AT,
     note: "5-minute cache write 1.25x input ($10.00); cache hit 0.025x ($0.20).",
@@ -138,7 +149,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: 5,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 59,
+    intelligenceIndex: 55,
     sourceUrl: ANTHROPIC_SRC,
     checkedAt: CHECKED_AT,
     note: "5-minute cache write $5.00; cache hit $0.20.",
@@ -156,7 +167,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: 5,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 55,
+    intelligenceIndex: 52,
     sourceUrl: ANTHROPIC_SRC,
     checkedAt: CHECKED_AT,
     note: "5-minute cache write $2.50; cache hit $0.10.",
@@ -174,7 +185,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: 5,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 37,
+    intelligenceIndex: 34,
     sourceUrl: ANTHROPIC_SRC,
     checkedAt: CHECKED_AT,
     note: "Rates shown are for prompts up to 100,000 tokens; above that the model bills $0.50/$2.50.",
@@ -194,7 +205,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: null,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 60,
+    intelligenceIndex: 55,
     sourceUrl: GOOGLE_SRC,
     checkedAt: CHECKED_AT,
     note: "Implicit caching only: $0.20 per 1M cached input, no write fee.",
@@ -212,7 +223,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: null,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 62,
+    intelligenceIndex: 59,
     sourceUrl: GOOGLE_SRC,
     checkedAt: CHECKED_AT,
     note: "Implicit caching only: $0.15 per 1M cached input, no write fee.",
@@ -230,7 +241,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: null,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 54,
+    intelligenceIndex: 50,
     sourceUrl: GOOGLE_SRC,
     checkedAt: CHECKED_AT,
     note: "Implicit caching only: $0.075 per 1M cached input, no write fee.",
@@ -249,10 +260,11 @@ export const MODELS: Model[] = [
     cacheStoragePerMTokHour: 1,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 12,
+    intelligenceIndex: null,
+    manualTier: "light",
     sourceUrl: GOOGLE_SRC,
     checkedAt: CHECKED_AT,
-    note: "Explicit context caching: $0.03 per 1M cached input plus $1.00 per 1M tokens per hour of storage.",
+    note: "Explicit context caching: $0.03 per 1M cached input plus $1.00 per 1M tokens per hour of storage. Not on the leaderboard at the 21 Dec check (last seen at 12 on 20 Dec), so the tier is a manual light placement.",
   },
 
   // --------------------------------------------------------------- Mistral
@@ -269,7 +281,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: null,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 26,
+    intelligenceIndex: 24,
     sourceUrl: MISTRAL_SRC,
     checkedAt: CHECKED_AT,
     note: "Cached input is 10% of the input price; no write fee published.",
@@ -287,7 +299,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: null,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 40,
+    intelligenceIndex: 37,
     sourceUrl: MISTRAL_SRC,
     checkedAt: CHECKED_AT,
     note: "Cached input $0.025; no write fee published.",
@@ -305,7 +317,7 @@ export const MODELS: Model[] = [
     cacheTtlMinutes: null,
     batchDiscount: 0.5,
     contextWindow: 1_000_000,
-    intelligenceIndex: 36,
+    intelligenceIndex: 33,
     sourceUrl: MISTRAL_SRC,
     checkedAt: CHECKED_AT,
     note: "Cached input $0.0125; no write fee published.",
@@ -327,10 +339,11 @@ export const MODELS: Model[] = [
     batchNote:
       "DeepSeek's 50% discount is an off-peak window, not a batch API. Peak is 01:00-04:00 and 06:00-10:00 UTC on weekdays; everything else bills at half.",
     contextWindow: 1_000_000,
-    intelligenceIndex: 23,
+    intelligenceIndex: null,
+    manualTier: "light",
     sourceUrl: DEEPSEEK_SRC,
     checkedAt: CHECKED_AT,
-    note: "Peak rates shown; off-peak is half. Cache hit $0.044, cache miss $1.32.",
+    note: "Peak rates shown; off-peak is half. Cache hit $0.044, cache miss $1.32. Not on the leaderboard at the 21 Dec check (last seen at 23 on 20 Dec), so the tier is a manual light placement.",
   },
   {
     id: "deepseek-flash",
@@ -347,7 +360,7 @@ export const MODELS: Model[] = [
     batchNote:
       "DeepSeek's 50% discount is an off-peak window, not a batch API. Peak is 01:00-04:00 and 06:00-10:00 UTC on weekdays; everything else bills at half.",
     contextWindow: 1_000_000,
-    intelligenceIndex: 41,
+    intelligenceIndex: 38,
     sourceUrl: DEEPSEEK_SRC,
     checkedAt: CHECKED_AT,
     note: "Peak rates shown; off-peak is half. Cache hit $0.006, cache miss $0.30.",
@@ -355,65 +368,42 @@ export const MODELS: Model[] = [
 
   // -------------------------------------------------------------- Together
   {
-    id: "qwen4-max",
+    id: "step-5",
     provider: "together",
     providerLabel: PROVIDER_LABELS.together,
-    name: "Qwen4 Max",
+    name: "Step 5",
     modelClass: "flagship",
-    inputPerMTok: 1.5,
-    outputPerMTok: 4.5,
-    cacheReadPerMTok: 0.075,
+    inputPerMTok: 1,
+    outputPerMTok: 2.7,
+    cacheReadPerMTok: 0.1,
     cacheWritePerMTok: null,
     cacheTtlMinutes: null,
     batchDiscount: 0,
-    batchNote:
-      "Together runs a batch API with discounts on selected models, but no per-model batch rate was published on its pricing page at the check date, so the engine assumes no batch discount here rather than inventing one.",
-    contextWindow: 984_000,
-    intelligenceIndex: 43,
-    sourceUrl: TOGETHER_SRC,
-    checkedAt: CHECKED_AT,
-    note: "Open-weight model served by Together. Cached input $0.075.",
-  },
-  {
-    id: "qwen3.7-plus",
-    provider: "together",
-    providerLabel: PROVIDER_LABELS.together,
-    name: "Qwen3.7 Plus",
-    modelClass: "mid",
-    inputPerMTok: 0.32,
-    outputPerMTok: 1.28,
-    cacheReadPerMTok: null,
-    cacheWritePerMTok: null,
-    cacheTtlMinutes: null,
-    batchDiscount: 0,
-    batchNote:
-      "Together runs a batch API with discounts on selected models, but no per-model batch rate was published on its pricing page at the check date, so the engine assumes no batch discount here rather than inventing one.",
+    batchNote: TOGETHER_BATCH_NOTE,
     contextWindow: 1_000_000,
-    intelligenceIndex: null,
-    manualTier: "mid",
+    intelligenceIndex: 36,
     sourceUrl: TOGETHER_SRC,
     checkedAt: CHECKED_AT,
-    note: "No cached-input price published; no Artificial Analysis index at the check date, tier set by judgment.",
+    note: "Open-weight model served by Together. Cached input $0.10.",
   },
   {
-    id: "qwen3.8-flash",
+    id: "glm-5.3-flash",
     provider: "together",
     providerLabel: PROVIDER_LABELS.together,
-    name: "Qwen3.8 Flash",
-    modelClass: "small",
+    name: "GLM-5.3 Flash",
+    modelClass: "mid",
     inputPerMTok: 0.15,
-    outputPerMTok: 0.47,
-    cacheReadPerMTok: null,
+    outputPerMTok: 0.5,
+    cacheReadPerMTok: 0.03,
     cacheWritePerMTok: null,
     cacheTtlMinutes: null,
     batchDiscount: 0,
-    batchNote:
-      "Together runs a batch API with discounts on selected models, but no per-model batch rate was published on its pricing page at the check date, so the engine assumes no batch discount here rather than inventing one.",
-    contextWindow: 256_000,
-    intelligenceIndex: 28,
+    batchNote: TOGETHER_BATCH_NOTE,
+    contextWindow: 1_000_000,
+    intelligenceIndex: 26,
     sourceUrl: TOGETHER_SRC,
     checkedAt: CHECKED_AT,
-    note: "No cached-input price published.",
+    note: "Open-weight model served by Together. Cached input $0.03.",
   },
   {
     id: "qwen3.5-9b",
@@ -427,14 +417,13 @@ export const MODELS: Model[] = [
     cacheWritePerMTok: null,
     cacheTtlMinutes: null,
     batchDiscount: 0,
-    batchNote:
-      "Together runs a batch API with discounts on selected models, but no per-model batch rate was published on its pricing page at the check date, so the engine assumes no batch discount here rather than inventing one.",
+    batchNote: TOGETHER_BATCH_NOTE,
     contextWindow: 1_000_000,
     intelligenceIndex: null,
     manualTier: "light",
     sourceUrl: TOGETHER_SRC,
     checkedAt: CHECKED_AT,
-    note: "No cached-input price published; tier set by judgment (9B open-weight class).",
+    note: "Open-weight 9B model served by Together. No cached-input price and no leaderboard entry, so the tier is a manual light placement.",
   },
 ];
 

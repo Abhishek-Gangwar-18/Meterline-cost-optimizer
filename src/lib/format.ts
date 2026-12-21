@@ -31,3 +31,15 @@ export function formatCompact(value: number): string {
     maximumFractionDigits: 1,
   }).format(value);
 }
+
+/** "21 December 2026" from an ISO date, for the price-check line in the UI. */
+export function formatLongDate(iso: string): string {
+  const [year, month, day] = iso.split("-").map((part) => Number(part));
+  const date = new Date(Date.UTC(year ?? 2026, (month ?? 1) - 1, day ?? 1));
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}

@@ -5,7 +5,7 @@ import type { Model, QualityRequirement, TaskType, Tier } from "./types";
  *
  * A model's tier comes from one public number: its Artificial Analysis
  * Intelligence Index (https://artificialanalysis.ai/leaderboards/models,
- * read 2026-12-18). The thresholds below turn that index into a tier for each
+ * read 2026-12-21, with the thresholds shifted on that date as explained below).
  * task type. Reasoning for each threshold, and every model's index, lives in
  * MODEL_TIERS.md.
  *
@@ -36,21 +36,30 @@ export interface TierThresholds {
   mid: number;
 }
 
+/**
+ * Thresholds were set on 20 December against that day's index and moved down by
+ * three points on 21 December, when every model in the same reading dropped by
+ * roughly three (65 to 62, 64 to 61, 60 to 55, and so on). That looks like the
+ * leaderboard renormalised its scale rather than every model getting worse, so
+ * the thresholds moved with it to keep the same meaning. The alternative,
+ * leaving them fixed, would have quietly demoted half the catalogue on a
+ * measurement change.
+ */
 export const TIER_THRESHOLDS: Record<TaskType, TierThresholds> = {
   // Open-ended conversation: users notice a weak chat model immediately.
-  chat: { frontier: 60, strong: 45, mid: 28 },
+  chat: { frontier: 57, strong: 42, mid: 25 },
   // Labels and extracted fields are checked by code or spot review, so a
   // smaller model is often enough.
-  classification: { frontier: 50, strong: 35, mid: 20 },
+  classification: { frontier: 47, strong: 32, mid: 17 },
   // Summaries are read by humans but mistakes are cheap to fix.
-  summarization: { frontier: 55, strong: 40, mid: 25 },
+  summarization: { frontier: 52, strong: 37, mid: 22 },
   // Code has to compile and pass tests; weaker models burn review time.
-  code: { frontier: 60, strong: 45, mid: 30 },
+  code: { frontier: 57, strong: 42, mid: 27 },
   // Retrieval answers are grounded in supplied context, which lowers the bar a
   // little, but wrong answers are visible to end users.
-  rag: { frontier: 55, strong: 40, mid: 25 },
+  rag: { frontier: 52, strong: 37, mid: 22 },
   // Multi-step tool use compounds small errors.
-  agentic: { frontier: 60, strong: 48, mid: 32 },
+  agentic: { frontier: 57, strong: 45, mid: 29 },
 };
 
 export const TASK_LABELS: Record<TaskType, string> = {

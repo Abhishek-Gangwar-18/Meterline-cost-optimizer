@@ -1,6 +1,7 @@
 import { appendFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { formatUsd } from "../format";
+import { formatLongDate, formatUsd } from "../format";
+import { PRICES_CHECKED_AT } from "../models";
 import type { Lead } from "./schema";
 
 /**
@@ -103,7 +104,7 @@ export function buildReportEmail(
     report.url,
     "",
     "The link is public: it carries the workload and the numbers, not your email.",
-    "Prices were checked on 18 December 2026. Reply to this message if you want to talk through it.",
+    `Prices were checked on ${formatLongDate(PRICES_CHECKED_AT)}. Reply to this message if you want to talk through it.`,
   ];
 
   const html = `<div style="font-family:system-ui,sans-serif;line-height:1.6;color:#0b111c">
@@ -117,7 +118,7 @@ export function buildReportEmail(
   </ul>
   <p><a href="${report.url}">Open the report</a></p>
   <p style="color:#475569;font-size:14px">The link is public: it carries the workload and the numbers,
-  not your email. Prices were checked on 18 December 2026.</p>
+  not your email. Prices were checked on ${formatLongDate(PRICES_CHECKED_AT)}.</p>
 </div>`;
 
   return { to: lead.email, subject, text: lines.join("\n"), html };

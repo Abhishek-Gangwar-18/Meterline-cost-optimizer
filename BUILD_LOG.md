@@ -151,3 +151,50 @@ One entry per day, in the format the brief asks for. Hours are hours actually wo
 **Tomorrow:**
 - Customer conversations, if he has them, and the pricing/benchmark re-check before submission.
 - Polish: empty states, the "already efficient" path on mobile, and the deployed Lighthouse run.
+
+## Day 4 — 2026-12-21
+
+**Hours worked:** 3.5
+
+**Shipped today:**
+- Re-read every provider pricing page and the benchmark leaderboard, as the check dates require.
+  Prices were unchanged for OpenAI, Anthropic, Google, Mistral and DeepSeek. Two things were not:
+  Together had dropped Qwen4 Max, Qwen3.7 Plus and Qwen3.8 Flash from its serverless price list, so
+  three catalogue rows were replaced with Step 5, GLM-5.3 Flash and Qwen3.5 9B, which are on the list
+  today; and the Artificial Analysis Intelligence Index read about three points lower for every model
+  in the same reading (65 to 62, 64 to 61, 60 to 55), which is a change of scale rather than of
+  quality.
+- Shifted the tier thresholds down by three to match the scale change, so the recommendations stayed
+  the same instead of half the catalogue being demoted by a measurement update. Documented in
+  MODEL_TIERS.md, including the one model whose tier actually changed at the boundary: Gemini 4
+  Carbon.
+- Removed every hardcoded "checked 18 December" string from the UI, the OG card and the email. The
+  date now comes from one constant next to the price table, so the next re-check cannot leave a stale
+  date on a shareable page.
+- Submission readiness pass: 13 of the 14 required files present, CI workflow intact, no secrets in
+  tracked files, `.env.example` accurate. The missing file is CUSTOMER_CONVERSATIONS.md, which needs
+  him.
+- Re-ran the full suite against the updated catalogue: 45 tests, 15 end-to-end checks, build, lint and
+  typecheck all green. Re-shot the screenshots so the shared pages show the new date.
+- Ran the smoke script against the local production build: 8 of 9 checks pass, and the one failure is
+  the script doing its job, refusing to pass a deployment that is still on the stub provider.
+
+**Learned:**
+- A model catalogue goes stale in three days. Three of four Together rows had vanished from the price
+  list by the next reading, and nothing in the code would have complained. The check date is not
+  paperwork; it is the only thing that makes the number honest.
+- Benchmark indexes get renormalised. If I had left the thresholds fixed, a scale change would have
+  looked like a quality collapse. Recording the score and the date next to each other is what let me
+  tell the difference.
+- Hardcoded dates in the UI are a trap. One constant, used everywhere, including the email and the OG
+  image, is the only version that stays true after a re-check.
+
+**Stuck on:**
+- Production is still unproven: no deployed URL, no real provider call, no live email, no Supabase.
+  DEPLOY.md lists each one with the proof it needs.
+- No customer conversations yet.
+
+**Tomorrow:**
+- If a deployed URL exists, run the smoke script and Lighthouse against it and fill in the checklist.
+- Otherwise keep the submission surface tight: final read of every document against the brief, and a
+  dry run of the exact steps in DEPLOY.md on a local production build.
