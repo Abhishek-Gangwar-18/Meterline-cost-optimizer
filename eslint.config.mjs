@@ -14,6 +14,7 @@ export default tseslint.config(
         URL: "readonly",
         fetch: "readonly",
         Buffer: "readonly",
+        window: "readonly",
         setTimeout: "readonly",
       },
     },

@@ -4,7 +4,7 @@ Run everything:
 
 ```bash
 npm install
-npm run test        # 45 unit tests (vitest)
+npm run test        # 47 unit tests (vitest)
 npm run lint
 npm run typecheck
 npm run build
@@ -12,7 +12,7 @@ npm run build
 BASE_URL=http://127.0.0.1:3100 npm run test:e2e
 ```
 
-45 unit tests across 5 files, plus a 15-check end-to-end script. The cost engine, the intake handler
+47 unit tests across 5 files, plus a 15-check end-to-end script. The cost engine, the intake handler
 and the lead handler are pure functions with injected dependencies, so every branch is tested without a
 browser, a network call or a key.
 
@@ -83,7 +83,7 @@ covered with no key and no network.
 | says the feature is unavailable when no provider is configured | 503 `no_provider` |
 | rejects empty and over-long descriptions before any provider call | 400 for both, zero provider calls |
 
-## `src/lib/__tests__/leads.test.ts` — 10 tests
+## `src/lib/__tests__/leads.test.ts` — 12 tests
 
 | Test | What it proves |
 | --- | --- |
@@ -96,6 +96,8 @@ covered with no key and no network.
 | keeps the lead and tells the truth when the email provider fails | 200, `email: skipped`, the row is stored |
 | returns 503 when the store itself fails | a broken store is reported, not swallowed |
 | persists leads to disk and reads them back in a new instance | `FileLeadStore` survives a restart |
+| records a price-alert signup as its own source with its own email | a `price_alerts` post stores the source and sends the alert confirmation, not the report email |
+| keeps the two sources apart for the same email and report | one email can save a report and ask for alerts, and the store keeps two rows |
 | writes an outbox entry when the email sender only logs | `LogEmailSender` returns `logged` and appends to `outbox.jsonl` |
 
 ## `src/lib/__tests__/report-store.test.ts` — 3 tests
@@ -116,7 +118,7 @@ short link renders the report; corrupt payload renders the friendly page; no pag
 
 ## Current results
 
-- `npm run test`: 45 passed.
+- `npm run test`: 47 passed.
 - `npm run lint`, `npm run typecheck`, `npm run build`: clean.
 - Lighthouse mobile on a production build: landing 99 performance / 100 accessibility / 100 best
   practices / 100 SEO; report 99 / 100 / 100, SEO 90 because Next streams metadata into the body for
@@ -124,6 +126,10 @@ short link renders the report; corrupt payload renders the friendly page; no pag
 - `npm run test:e2e`: 15 of 15 checks pass.
 - Short links verified to survive a server restart; leads verified in `leads.jsonl` and the logged
   email in `outbox.jsonl`.
+- Price-alert signup verified on an already-efficient report: the honest banner renders, the alert is
+  stored with `source: "price_alerts"`, and the UI says the deployment logs emails instead of sending
+  them.
+- `docs/demo.mp4` is a real recording of the flow (intake, review, report, email capture), not a mockup.
 
 ## Still to come
 

@@ -28,6 +28,8 @@ export const leadInputSchema = z.object({
   role: z.string().trim().max(80).optional().default(""),
   spendBand: z.enum(SPEND_BANDS).optional().default("not_sure"),
   wantsCall: z.boolean().optional().default(false),
+  /** What the visitor was saving: the report itself, or a price-drop alert. */
+  source: z.enum(["report", "price_alerts"]).optional().default("report"),
   /** The report payload the email links back to. */
   payload: z.string().min(1).max(4000),
   /**

@@ -26,6 +26,10 @@ What that means in practice here, stated plainly:
 - **Day 3 (20 December):** lead capture, the storage and email interfaces, the abuse protection, the
   durable short links and the retro answers were drafted the same way. What I decided: store before
   send, say "logged" when nothing was sent, and keep the public report free of the captured email.
+- **Day 5 (22 December):** the price-drop signup, the dedupe change that keeps a report save and an
+  alert apart, the demo recording and the final document pass were drafted the same way. What I
+  decided: that the under-$50 branch needed a different offer rather than a nicer sentence, and that
+  the demo should be a recording of the real flow rather than a scripted animation.
 - **What I have not trusted it with:** the customer conversations (they are mine, with real people),
   the final Google Form submission, and the decision about what goes on my CV.
 - **Review log:** what I read, what I changed, and the errors I caught are recorded below as the week

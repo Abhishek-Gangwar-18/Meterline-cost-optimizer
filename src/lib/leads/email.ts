@@ -85,6 +85,28 @@ export function emailSenderFromEnv(env: Record<string, string | undefined> = pro
   return new LogEmailSender(env.DATA_DIR);
 }
 
+export function buildPriceAlertEmail(lead: Lead, reportUrl: string): EmailMessage {
+  const subject = "We'll tell you when LLM prices drop for your stack";
+  const text = [
+    "You asked to hear when prices change for the models in your report.",
+    "",
+    "We re-read every provider's pricing page and will email you when a model you use gets cheaper,",
+    "or when a cheaper model clears the same quality bar.",
+    "",
+    `Your report: ${reportUrl}`,
+    "",
+    "No newsletter, no other mail. Reply if you want the alert removed.",
+  ].join("\n");
+  const html = `<div style="font-family:system-ui,sans-serif;line-height:1.6;color:#0b111c">
+  <p>You asked to hear when prices change for the models in your report.</p>
+  <p>We re-read every provider's pricing page and will email you when a model you use gets cheaper,
+  or when a cheaper model clears the same quality bar.</p>
+  <p><a href="${reportUrl}">Your report</a></p>
+  <p style="color:#475569;font-size:14px">No newsletter, no other mail. Reply if you want the alert removed.</p>
+</div>`;
+  return { to: lead.email, subject, text, html };
+}
+
 export function buildReportEmail(
   lead: Lead,
   report: { url: string; monthlySaving: number; annualSaving: number; currentMonthly: number; optimisedMonthly: number },

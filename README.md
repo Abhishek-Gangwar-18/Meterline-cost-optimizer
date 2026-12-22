@@ -7,8 +7,8 @@ traced to a published price. It is built for engineers and founders who picked a
 never revisited it, and it doubles as a lead-generation asset for Meterline's committed-capacity
 business.
 
-Live URL: _added on deploy day (see BUILD_LOG.md)_
-Demo video: _added on day 5_
+Live URL: _added on deploy day (see BUILD_LOG.md and DEPLOY.md)_
+Demo video: [docs/demo.mp4](docs/demo.mp4) — 11 seconds, intake to report to email capture.
 
 ## Screenshots
 
@@ -24,12 +24,16 @@ Demo video: _added on day 5_
 | --- | --- |
 | ![Pricing sources](screenshots/05-pricing.png) | ![OG card](screenshots/06-og.png) |
 
+| Already-efficient state, with the price-drop alert |
+| --- |
+| ![Already efficient](screenshots/08-efficient.png) |
+
 ## Quick start
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm run test       # 45 unit tests (engine, workload, intake, leads, stores)
+npm run test       # 47 unit tests (engine, workload, intake, leads, stores)
 npm run test:e2e   # 15-check end-to-end script, needs a server on :3100
 npm run lint
 npm run typecheck
@@ -67,12 +71,13 @@ create table leads (
   role text,
   spend_band text,
   wants_call boolean default false,
+  source text default 'report',
   payload_hash text not null,
   monthly_saving numeric,
   annual_saving numeric,
   created_at timestamptz default now()
 );
-create index leads_email_hash_idx on leads (email, payload_hash);
+create index leads_email_hash_idx on leads (email, payload_hash, source);
 ```
 
 Environment variables (all server-side, none needed to run the manual form):

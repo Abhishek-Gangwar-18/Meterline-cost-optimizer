@@ -198,3 +198,40 @@ One entry per day, in the format the brief asks for. Hours are hours actually wo
 - If a deployed URL exists, run the smoke script and Lighthouse against it and fill in the checklist.
 - Otherwise keep the submission surface tight: final read of every document against the brief, and a
   dry run of the exact steps in DEPLOY.md on a local production build.
+
+## Day 5 — 2026-12-22
+
+**Hours worked:** 4
+
+**Shipped today:**
+- The under-$50 branch now does what the brief asks: an already-efficient report offers a "tell me when
+  prices drop for my stack" signup instead of only a polite message. It posts to the same lead endpoint
+  with `source: "price_alerts"`, and the source is part of the dedupe key, so the same email can save a
+  report and ask for alerts without one hiding the other. The alert gets its own confirmation email,
+  not the report email.
+- Two new tests for that: one proves the alert is stored with its own source and sends the alert
+  message, one proves the two intents coexist for the same email and report. 47 tests in total.
+- Recorded the demo video from the real flow rather than a mockup: intake, review step, report, email
+  capture, 11 seconds, `docs/demo.mp4`, linked from the README. Playwright records the browser, ffmpeg
+  converts it, and the webm is dropped so the repo stays small.
+- Final submission pass against the brief's file list: 13 of the 14 required files present, CI intact,
+  no secrets tracked, `.env.example` accurate, screenshots current, sources dated. The missing file is
+  still CUSTOMER_CONVERSATIONS.md.
+- Full suite re-run after the change: 47 tests, 15 end-to-end checks, lint, typecheck and build green.
+
+**Learned:**
+- "Say so honestly" was only half of the brief's instruction. The other half was to offer the signup,
+  and a message with no next step is a dead end. Reading the requirement again, line by line, caught it.
+- Dedupe keys are product decisions. Keying on email plus report looked obviously right until the same
+  person wanted two different things from the same report.
+- A demo video is cheap if it is a recording of the real path: no script, no edit, nothing that can
+  drift from what the code does.
+
+**Stuck on:**
+- Still no deployed URL, so the production checklist stays unproven on provider, storage, email, GitHub
+  and Lighthouse.
+- No customer conversations yet.
+
+**Tomorrow:**
+- Final read of every document against the brief, a dry run of DEPLOY.md on a local production build,
+  and the last build-log entry, so the repo ends with six dated days.

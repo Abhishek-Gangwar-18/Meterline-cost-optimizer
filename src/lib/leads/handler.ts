@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { optimise } from "../engine";
 import { decodeWorkload } from "../workload";
 import { RateLimiter } from "../intake/limits";
-import { buildReportEmail, type EmailSender } from "./email";
+import { buildPriceAlertEmail, buildReportEmail, type EmailSender } from "./email";
 import { leadInputSchema, type Lead } from "./schema";
 import type { LeadStore } from "./store";
 
@@ -111,7 +111,7 @@ export async function runLeadCapture(
 
   const report = optimise(workload);
   const hash = payloadHash(input.payload);
-  const duplicate = await deps.store.has(input.email, hash);
+  const duplicate = await deps.store.has(input.email, hash, input.source);
   const now = deps.now ? deps.now() : Date.now();
 
   const lead: Lead = {
@@ -121,6 +121,7 @@ export async function runLeadCapture(
     role: input.role,
     spendBand: input.spendBand,
     wantsCall: input.wantsCall,
+    source: input.source,
     createdAt: new Date(now).toISOString(),
     payloadHash: hash,
     monthlySaving: Number(report.monthlySaving.toFixed(2)),
@@ -148,13 +149,15 @@ export async function runLeadCapture(
   if (!duplicate) {
     try {
       emailState = await deps.email.send(
-        buildReportEmail(lead, {
-          url,
-          monthlySaving: report.monthlySaving,
-          annualSaving: report.annualSaving,
-          currentMonthly: report.currentMonthlyCost,
-          optimisedMonthly: report.optimisedMonthlyCost,
-        }),
+        lead.source === "price_alerts"
+          ? buildPriceAlertEmail(lead, url)
+          : buildReportEmail(lead, {
+              url,
+              monthlySaving: report.monthlySaving,
+              annualSaving: report.annualSaving,
+              currentMonthly: report.currentMonthlyCost,
+              optimisedMonthly: report.optimisedMonthlyCost,
+            }),
       );
     } catch {
       // The lead is stored; a failed send is worth telling the user about, but
@@ -180,7 +183,11 @@ export async function runLeadCapture(
       email: emailState,
       message: duplicate
         ? "This report is already saved for that email."
-        : emailState === "sent"
+        : lead.source === "price_alerts" && emailState !== "sent"
+          ? "Alert saved. This deployment logs emails instead of sending them, so nothing will arrive in your inbox."
+          : lead.source === "price_alerts"
+            ? "You are on the list. We will email you when a price changes for your stack."
+            : emailState === "sent"
           ? "Report saved. Check your inbox for the link."
           : "Report saved. This deployment logs emails instead of sending them, so nothing will arrive in your inbox.",
     },

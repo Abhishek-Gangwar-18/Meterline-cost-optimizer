@@ -174,6 +174,11 @@ Three interfaces keep the vendor decision out of the product:
   links now survive a redeploy on a single instance; a multi-instance deployment swaps in a shared
   store behind the same interface.
 
+The same endpoint carries the price-drop signup that the brief asks for when a report finds under $50
+of savings. It posts with `source: "price_alerts"`, which is part of the dedupe key, so the same email
+can save a report and ask for alerts without one hiding the other, and the email it sends is the alert
+confirmation rather than the report.
+
 Abuse protection on this endpoint, in the order it is applied: honeypot (silent drop), Zod bounds on
 every field (email ≤254, company ≤120, role ≤80, payload ≤4000), 5 saves per hour per IP, payload must
 decode to a valid workload, and dedupe on email plus report hash so a refresh cannot create ten rows.

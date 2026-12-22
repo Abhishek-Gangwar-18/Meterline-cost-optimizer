@@ -18,8 +18,8 @@ import type { Lead } from "./schema";
 
 export interface LeadStore {
   readonly name: string;
-  /** True when this email already saved this exact report. */
-  has(email: string, payloadHash: string): Promise<boolean>;
+  /** True when this email already saved this exact report for this intent. */
+  has(email: string, payloadHash: string, source: string): Promise<boolean>;
   save(lead: Lead): Promise<void>;
   count(): Promise<number>;
 }
@@ -28,8 +28,10 @@ export class MemoryLeadStore implements LeadStore {
   readonly name = "memory";
   private leads: Lead[] = [];
 
-  async has(email: string, payloadHash: string): Promise<boolean> {
-    return this.leads.some((lead) => lead.email === email && lead.payloadHash === payloadHash);
+  async has(email: string, payloadHash: string, source: string): Promise<boolean> {
+    return this.leads.some(
+      (lead) => lead.email === email && lead.payloadHash === payloadHash && lead.source === source,
+    );
   }
 
   async save(lead: Lead): Promise<void> {
@@ -61,7 +63,7 @@ export class FileLeadStore implements LeadStore {
         if (!line.trim()) continue;
         try {
           const lead = JSON.parse(line) as Lead;
-          this.index.add(`${lead.email}|${lead.payloadHash}`);
+          this.index.add(`${lead.email}|${lead.payloadHash}|${lead.source ?? "report"}`);
           this.total += 1;
         } catch {
           // A torn line from a crash mid-write is skipped, not fatal.
@@ -72,16 +74,16 @@ export class FileLeadStore implements LeadStore {
     }
   }
 
-  async has(email: string, payloadHash: string): Promise<boolean> {
+  async has(email: string, payloadHash: string, source: string): Promise<boolean> {
     await this.load();
-    return this.index?.has(`${email}|${payloadHash}`) ?? false;
+    return this.index?.has(`${email}|${payloadHash}|${source}`) ?? false;
   }
 
   async save(lead: Lead): Promise<void> {
     await this.load();
     await mkdir(this.dir, { recursive: true });
     await appendFile(this.path, `${JSON.stringify(lead)}\n`, "utf8");
-    this.index?.add(`${lead.email}|${lead.payloadHash}`);
+    this.index?.add(`${lead.email}|${lead.payloadHash}|${lead.source}`);
     this.total += 1;
   }
 
@@ -111,12 +113,12 @@ export class SupabaseLeadStore implements LeadStore {
     };
   }
 
-  async has(email: string, payloadHash: string): Promise<boolean> {
-    const key = `${email}|${payloadHash}`;
+  async has(email: string, payloadHash: string, source: string): Promise<boolean> {
+    const key = `${email}|${payloadHash}|${source}`;
     if (this.seen.has(key)) return true;
     const query = `${this.url.replace(/\/$/, "")}/rest/v1/${this.table}?email=eq.${encodeURIComponent(
       email,
-    )}&payload_hash=eq.${payloadHash}&select=id&limit=1`;
+    )}&payload_hash=eq.${payloadHash}&source=eq.${source}&select=id&limit=1`;
     const response = await this.fetchImpl(query, { headers: this.headers() });
     if (!response.ok) return false;
     const rows = (await response.json()) as unknown[];
@@ -138,6 +140,7 @@ export class SupabaseLeadStore implements LeadStore {
         role: lead.role,
         spend_band: lead.spendBand,
         wants_call: lead.wantsCall,
+        source: lead.source,
         payload_hash: lead.payloadHash,
         monthly_saving: lead.monthlySaving,
         annual_saving: lead.annualSaving,
@@ -147,7 +150,7 @@ export class SupabaseLeadStore implements LeadStore {
     if (!response.ok) {
       throw new Error(`supabase insert failed: ${response.status}`);
     }
-    this.seen.add(`${lead.email}|${lead.payloadHash}`);
+    this.seen.add(`${lead.email}|${lead.payloadHash}|${lead.source}`);
   }
 
   async count(): Promise<number> {

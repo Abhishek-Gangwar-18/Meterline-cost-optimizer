@@ -64,12 +64,13 @@ create table leads (
   role text,
   spend_band text,
   wants_call boolean default false,
+  source text default 'report',
   payload_hash text not null,
   monthly_saving numeric,
   annual_saving numeric,
   created_at timestamptz default now()
 );
-create index leads_email_hash_idx on leads (email, payload_hash);
+create index leads_email_hash_idx on leads (email, payload_hash, source);
 alter table leads enable row level security;
 -- No policies: only the service role key can read or write, and it stays on the server.
 ```

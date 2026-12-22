@@ -1,6 +1,7 @@
 import Link from "next/link";
 import CopyLinkButton from "./CopyLinkButton";
 import LeadCapture from "./LeadCapture";
+import PriceAlertSignup from "./PriceAlertSignup";
 import ShortLinkButton from "./ShortLinkButton";
 import LeverChart from "./LeverChart";
 import { ASSUMPTIONS } from "@/lib/engine";
@@ -96,6 +97,11 @@ export default function ResultsView({
             the cheapest defensible setup we can find. We would rather tell you that than invent a
             saving. The numbers below show the levers we checked and what each one was worth.
           </p>
+          <p className="mt-3 text-sm text-amber-100/80">
+            The thing that can still change your bill is a price change. Leave an email and we will
+            tell you when a model in your stack gets cheaper.
+          </p>
+          {payload ? <PriceAlertSignup payload={payload} /> : null}
         </section>
       ) : null}
 

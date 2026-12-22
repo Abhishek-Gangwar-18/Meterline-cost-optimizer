@@ -154,7 +154,7 @@ describe("lead stores", () => {
   it("persists leads to disk and reads them back in a new instance", async () => {
     const dir = await mkdtemp(join(tmpdir(), "meterline-leads-"));
     const store = new FileLeadStore(dir);
-    expect(await store.has("dev@example.com", "hash-1")).toBe(false);
+    expect(await store.has("dev@example.com", "hash-1", "report")).toBe(false);
     await store.save({
       id: "lead-1",
       email: "dev@example.com",
@@ -162,6 +162,7 @@ describe("lead stores", () => {
       role: "CTO",
       spendBand: "2000_10000",
       wantsCall: true,
+      source: "report",
       createdAt: new Date().toISOString(),
       payloadHash: "hash-1",
       monthlySaving: 2485,
@@ -169,11 +170,38 @@ describe("lead stores", () => {
     });
 
     const reopened = new FileLeadStore(dir);
-    expect(await reopened.has("dev@example.com", "hash-1")).toBe(true);
+    expect(await reopened.has("dev@example.com", "hash-1", "report")).toBe(true);
     expect(await reopened.count()).toBe(1);
 
     const raw = await readFile(join(dir, "leads.jsonl"), "utf8");
     expect(raw.trim().split("\n")).toHaveLength(1);
+  });
+
+  it("records a price-alert signup as its own source with its own email", async () => {
+    const d = deps();
+    const { status, body } = await runLeadCapture(
+      lead({ email: "alert@example.com", source: "price_alerts" }),
+      { ip: "6.6.6.6" },
+      d,
+    );
+    expect(status).toBe(200);
+    if (!body.ok) throw new Error("expected success");
+    expect(d.sent[0]?.subject).toContain("prices drop");
+    expect(d.sent[0]?.text).toContain("https://example.test/report?d=");
+  });
+
+  it("keeps the two sources apart for the same email and report", async () => {
+    const d = deps();
+    await runLeadCapture(lead({ email: "both@example.com" }), { ip: "7.7.7.7" }, d);
+    const alert = await runLeadCapture(
+      lead({ email: "both@example.com", source: "price_alerts" }),
+      { ip: "7.7.7.7" },
+      d,
+    );
+    expect(alert.status).toBe(200);
+    if (!alert.body.ok) throw new Error("expected success");
+    expect(alert.body.duplicate).toBe(false);
+    expect(await d.store.count()).toBe(2);
   });
 
   it("writes an outbox entry when the email sender only logs", async () => {
