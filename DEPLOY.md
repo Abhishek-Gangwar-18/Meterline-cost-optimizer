@@ -96,6 +96,21 @@ row. Then redeploy and confirm the row is still there (that is the point of the 
    cent. Then check the API response includes `"provider": "openai"` and no `"notes"` mentioning the
    stub.
 
+### Dry run of these steps, done locally on 22 December
+
+The steps above were rehearsed against a local production build with a production-like environment
+(`LEAD_STORE=file`, `REPORT_STORE=file`, `NEXT_PUBLIC_SITE_URL` set, no provider or email keys):
+
+- `npm run smoke -- http://127.0.0.1:3100`: 8 of 9 checks pass. The one failure is the script refusing
+  to pass a deployment that is still on the stub provider, which is the intended behaviour before a key
+  is set.
+- `npm run test:e2e`: 15 of 15.
+- The email written to the outbox links to `NEXT_PUBLIC_SITE_URL/report?d=…`, so the absolute-URL
+  requirement is real and not assumed.
+
+What the dry run cannot prove: a real provider response, Supabase writes, Resend delivery, a Vercel
+filesystem, and the deployed Lighthouse run. Those stay unproven until the accounts exist.
+
 ### After deploy: the two-minute check
 
 ```bash
