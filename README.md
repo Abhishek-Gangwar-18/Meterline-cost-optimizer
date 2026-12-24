@@ -7,8 +7,9 @@ traced to a published price. It is built for engineers and founders who picked a
 never revisited it, and it doubles as a lead-generation asset for Meterline's committed-capacity
 business.
 
-Live URL: [meterline-cost-optimizer-4tfl.vercel.app](https://meterline-cost-optimizer-4tfl.vercel.app)
-Demo video: [docs/demo.mp4](docs/demo.mp4) — 11 seconds, intake to report to email capture.
+**Live Demo:** [meterline-cost-optimizer-4tfl.vercel.app](https://meterline-cost-optimizer-4tfl.vercel.app)
+
+**Demo Video:** [docs/demo.mp4](docs/demo.mp4) — 11 seconds, intake to report to email capture.
 
 ## Screenshots
 
