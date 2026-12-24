@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 # Meterline — LLM Cost Optimizer
 
 A free web app that takes an LLM workload in plain numbers (or, from day 3, in plain English),
@@ -171,5 +171,5 @@ marks which claims are proven and which still need a real provider, a real datab
 Prices: each provider's own pricing page, checked 18 December 2026 — see
 [PRICING_SOURCES.md](PRICING_SOURCES.md) and `/pricing`. Quality: Artificial Analysis Intelligence
 Index, read the same day — see [MODEL_TIERS.md](MODEL_TIERS.md).
-=======
+
 # Meterline-cost-optimizer
