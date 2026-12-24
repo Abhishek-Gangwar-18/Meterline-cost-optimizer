@@ -187,7 +187,33 @@ export async function runIntake(
   const provider = deps.provider;
   const timeoutMs = deps.timeoutMs ?? INTAKE_TIMEOUT_MS;
 
+  
   async function call(repair?: { previous: string; errors: string }) {
+    try {
+      const result = await withTimeout(
+        (signal) => provider.extract({ text, repair, signal }),
+        timeoutMs,
+      );
+
+      deps.meter.record(
+        estimateCallCostUsd(provider.model, result.usage),
+      );
+
+      return { ok: true as const, result };
+    } catch (error) {
+      console.error(
+        "[INTAKE PROVIDER ERROR]",
+        error instanceof Error ? error.message : String(error),
+      );
+
+      if (error instanceof TimeoutError) {
+        return { ok: false as const, kind: "timeout" as const };
+      }
+
+      return { ok: false as const, kind: "error" as const };
+    }
+  }
+
     try {
       const result = await withTimeout(
         (signal) => provider.extract({ text, repair, signal }),
