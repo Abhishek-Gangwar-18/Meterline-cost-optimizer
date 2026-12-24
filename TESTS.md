@@ -4,7 +4,7 @@ Run everything:
 
 ```bash
 npm install
-npm run test        # 47 unit tests (vitest)
+npm run test        # 53 unit tests (vitest)
 npm run lint
 npm run typecheck
 npm run build
@@ -12,7 +12,7 @@ npm run build
 BASE_URL=http://127.0.0.1:3100 npm run test:e2e
 ```
 
-47 unit tests across 5 files, plus a 15-check end-to-end script. The cost engine, the intake handler
+53 unit tests across 5 files, plus a 15-check end-to-end script. The cost engine, the intake handler
 and the lead handler are pure functions with injected dependencies, so every branch is tested without a
 browser, a network call or a key.
 
@@ -100,13 +100,19 @@ covered with no key and no network.
 | keeps the two sources apart for the same email and report | one email can save a report and ask for alerts, and the store keeps two rows |
 | writes an outbox entry when the email sender only logs | `LogEmailSender` returns `logged` and appends to `outbox.jsonl` |
 
-## `src/lib/__tests__/report-store.test.ts` — 3 tests
+## `src/lib/__tests__/report-store.test.ts` — 9 tests
 
 | Test | What it proves |
 | --- | --- |
 | keeps a short link alive across a restart when backed by a file | `FileReportStore` reloads from disk in a new instance |
 | expires a memory entry after its TTL | `MemoryReportStore` honours its TTL |
 | picks the store from the environment | `REPORT_STORE=memory` overrides the file default |
+| saves a report to Supabase and retrieves it by slug | `SupabaseReportStore` writes a row through PostgREST and reads it back |
+| returns null when a Supabase report does not exist | an unknown slug is a miss, not an error |
+| returns null when a Supabase report has expired | the store's TTL applies to a database row too |
+| throws when Supabase rejects a report insert | a refused write never hands back a slug that goes nowhere |
+| throws when Supabase rejects a report lookup | a refused read throws instead of rendering an empty report |
+| rejects Supabase configuration when credentials are missing | `REPORT_STORE=supabase` without keys fails loudly instead of falling back |
 
 ## End-to-end — `scripts/e2e.mjs` (15 checks)
 
@@ -118,7 +124,7 @@ short link renders the report; corrupt payload renders the friendly page; no pag
 
 ## Current results
 
-- `npm run test`: 47 passed.
+- `npm run test`: 53 passed.
 - `npm run lint`, `npm run typecheck`, `npm run build`: clean.
 - Lighthouse mobile on a production build: landing 99 performance / 100 accessibility / 100 best
   practices / 100 SEO; report 99 / 100 / 100, SEO 90 because Next streams metadata into the body for

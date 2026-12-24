@@ -30,11 +30,21 @@ What that means in practice here, stated plainly:
   alert apart, the demo recording and the final document pass were drafted the same way. What I
   decided: that the under-$50 branch needed a different offer rather than a nicer sentence, and that
   the demo should be a recording of the real flow rather than a scripted animation.
+- **Day 6 (24 December):** the Supabase report store, the switch to Groq's free tier, the deploy and the
+  correction of these documents were drafted with the agent's help too. What I decided: which account
+  to run the intake on, to leave `CUSTOMER_CONVERSATIONS.md` honest rather than filled in, and to
+  submit with lead capture still broken and say so instead of hiding it.
 - **What I have not trusted it with:** the customer conversations (they are mine, with real people),
   the final Google Form submission, and the decision about what goes on my CV.
-- **Review log:** what I read, what I changed, and the errors I caught are recorded below as the week
-  goes on. Placeholder to fill in: _[day 2 onward: what I checked line by line, what I rewrote, one
-  time the agent was wrong and how I caught it]_.
+- **Review log:** I did not read every line of the code, and saying otherwise would be a bigger
+  distortion than the one this paragraph is meant to prevent. What I did instead was run the thing at
+  every stage and read the output. Day 2: the local run, the report, the OG image. Day 3: a lead
+  submitted, the row in the JSONL file, the outbox entry. Day 5: the price-drop branch on a report that
+  finds no saving. Day 6, on the deployed site, four things were wrong: short links returned an empty
+  500, intake returned 502, lead capture returned 503, and the model I first tried was not served on a
+  free tier. Each is in the build log with what it was and what changed. The one the agent got wrong
+  and I caught myself was earlier: it called short links done while they were held in memory and would
+  404 after a restart.
 
 Commit history is genuine: one dated entry per day of work, no backdating. If a day was short, the
 log says so.
@@ -76,6 +86,11 @@ The lesson is about sequencing, not storage. I had treated "durable" as a proper
 database, when durability was really a property of the interface plus one file. The database is now a
 swap, not a prerequisite. I made the same move for leads the next day, which is why the app is fully
 usable with no accounts configured at all.
+
+The deploy then reversed part of that again, which is the more useful lesson. On Vercel the filesystem
+is read-only, so the file store was the same dead end in a different costume: it accepted the write,
+failed silently, and kept the link in memory. Short links now live in a Postgres table behind the same
+interface, and that interface is the only reason the swap took an hour instead of a rewrite.
 
 ## 3. How the intake prompt evolved
 

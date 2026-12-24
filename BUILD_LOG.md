@@ -235,3 +235,50 @@ One entry per day, in the format the brief asks for. Hours are hours actually wo
 **Tomorrow:**
 - Final read of every document against the brief, a dry run of DEPLOY.md on a local production build,
   and the last build-log entry, so the repo ends with six dated days.
+
+## Day 6 — 2026-12-24
+
+**Hours worked:** 2
+
+**Shipped today:**
+- Deployed. The app is live at https://meterline-cost-optimizer-4tfl.vercel.app, the repo is public at
+  github.com/Abhishek-Gangwar-18/meterline-cost-optimizer, and CI is green on `main`.
+- Short links are durable on the host now: a `reports` table in Supabase behind `SupabaseReportStore`,
+  one row per slug, written and read through the service role key. This replaced the file store,
+  because Vercel's filesystem is read-only and each instance has its own memory. Verified on the live
+  site: a link created there returns 201, and `/r/<slug>` returns 200. The smoke script's two short-link
+  checks pass against the deployment.
+- Plain-English intake runs on Groq's free tier, because that is the account I have: the
+  OpenAI-compatible adapter pointed at `https://api.groq.com/openai/v1`, with
+  `INTAKE_MODEL=openai/gpt-oss-120b`. One real call on the live site returned 200 with `provider:
+  "groq"`, `model: "openai/gpt-oss-120b"`, one repair retry, and $0.0082 recorded against the $5 cap.
+  It is not reliable: two other attempts returned `502 provider_error`, which is what a free-tier rate
+  limit looks like from the outside. The page falls back to the manual form instead of failing.
+- Lead capture is still broken on the live site: `POST /api/leads` returns `503 store_error`, and no
+  confirmation email has arrived. Recorded as unproven, not as working. Short links prove the Supabase
+  URL and service role key are correct, so the failure is in the lead path: either `LEAD_STORE` is not
+  `supabase` on the deployment, or the `leads` table does not match the insert.
+- `CUSTOMER_CONVERSATIONS.md` written: it says plainly that the three conversations did not happen,
+  lists who I would have spoken to and the questions I would have asked, and names the two assumptions
+  a real conversation would most likely overturn. No invented quotes.
+- `npm run smoke` against the live URL: 7 of 8 checks pass, the failure being the intake check above.
+  Lighthouse was not run against the deployed URL.
+- Submitted: the Google Form, and the same assignment through Internshala, where the internship is also
+  listed.
+
+**Learned:**
+- A serverless host makes "it works locally" a claim about a filesystem. Two stores that both looked
+  fine on my machine behaved differently the moment writes started failing.
+- A free tier is a moving target. The model the Groq branch defaults to, `llama-3.3-70b-versatile`, is
+  no longer served on free tiers, so the working model has to be pinned by environment variable. The
+  default in the code is still the dead one.
+- An honest gap costs less than a covered one. Writing "these conversations did not happen" took ten
+  minutes; a filled-in version would have been a rejection risk in a file the brief says it reads.
+
+**Stuck on:**
+- Lead capture and the confirmation email, both unproven on the live site.
+- The three customer conversations did not happen.
+
+**Tomorrow:**
+- Nothing scheduled; the submission is in. If it comes back, the first fix is the lead path, then the
+  dead default model in the Groq branch.

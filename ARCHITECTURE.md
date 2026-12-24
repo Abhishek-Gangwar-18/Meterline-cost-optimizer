@@ -125,9 +125,10 @@ report uses, so "cost per call" and "cost in the report" are the same arithmetic
   biggest type, the monthly comparison underneath, and the price check date. The report page's
   `generateMetadata` points `og:image` and `twitter:image` at it, with `summary_large_image`.
 - `POST /api/reports` validates the payload and returns a slug; `/r/[slug]` renders the same report
-  view. The store is an interface (`ReportStore`) with an in-memory implementation today. It is not
-  durable across instances, which the UI says, and the long payload URL stays canonical. The database
-  on day 4 replaces one file.
+  view. The store is an interface (`ReportStore`): memory for tests, JSONL in `DATA_DIR` locally, and a
+  `reports` row in Supabase in production, which is what the live site uses because a serverless
+  filesystem is read-only and each instance has its own memory. The long payload URL stays canonical
+  either way.
 - Metadata caveat: Next streams metadata into the body for dynamic pages, so a scraper that only reads
   `<head>` sees the static segment description and not the dynamic one. OG and Twitter tags are in the
   document and unfurl correctly in the clients we can test locally.
@@ -170,9 +171,9 @@ Three interfaces keep the vendor decision out of the product:
 - `EmailSender`: `LogEmailSender` (console plus `outbox.jsonl`, returns `logged`),
   `ResendEmailSender` (returns `sent`). The API response carries which one ran, and the UI repeats it,
   so a local deployment cannot claim an email arrived.
-- `ReportStore`: `FileReportStore` (default, durable across restarts) and `MemoryReportStore`. Short
-  links now survive a redeploy on a single instance; a multi-instance deployment swaps in a shared
-  store behind the same interface.
+- `ReportStore`: `FileReportStore` (default locally, durable across restarts on one box),
+  `MemoryReportStore` (tests) and `SupabaseReportStore` (one row per slug in Postgres, what the
+  deployment runs). The interface is why that last swap was an hour's work instead of a rewrite.
 
 The same endpoint carries the price-drop signup that the brief asks for when a report finds under $50
 of savings. It posts with `source: "price_alerts"`, which is part of the dedupe key, so the same email
@@ -187,7 +188,10 @@ go out.
 
 ## What a real deployment still needs
 
-1. `NEXT_PUBLIC_SITE_URL` set, or OG image URLs and email links point at localhost.
-2. A shared lead store for more than one instance (Supabase or D1 behind `LeadStore`).
-3. `RESEND_API_KEY` and a verified `EMAIL_FROM`.
-4. A read/write volume for `DATA_DIR` if the file stores are kept, or the shared store above.
+1. `NEXT_PUBLIC_SITE_URL` set, or OG image URLs and email links point at localhost. Done on the live site.
+2. A working lead path: the `leads` table matching the insert, or `LEAD_STORE` set to `supabase`. The
+   deployed endpoint returns `503 store_error` today.
+3. `RESEND_API_KEY` and a verified `EMAIL_FROM`, which the live site does not have yet: no confirmation
+   email has been delivered.
+4. Intake headroom. The free Groq tier rate-limits often enough that the live site answers
+   `502 provider_error` on some calls and falls back to the manual form.

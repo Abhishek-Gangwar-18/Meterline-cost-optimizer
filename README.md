@@ -34,7 +34,7 @@ business.
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm run test       # 47 unit tests (engine, workload, intake, leads, stores)
+npm run test       # 53 unit tests (engine, workload, intake, leads, stores)
 npm run test:e2e   # 15-check end-to-end script, needs a server on :3100
 npm run lint
 npm run typecheck
@@ -59,8 +59,8 @@ leaves the machine, and the API reports `"email": "logged"` rather than pretendi
 | --- | --- | --- |
 | Lead store | `file` (JSONL in `DATA_DIR`) | `LEAD_STORE=supabase` + `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` |
 | Email | `log` (writes `outbox.jsonl`) | `RESEND_API_KEY` + `EMAIL_FROM` |
-| Short links | `file` (JSONL in `DATA_DIR`) | `REPORT_STORE=memory` for tests; a shared store plugs into `ReportStore` |
-| Intake model | `stub` when nothing is set | `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` (+ `INTAKE_MODEL`) |
+| Short links | `file` (JSONL in `DATA_DIR`) | `REPORT_STORE=supabase` plus the same `SUPABASE_*` keys: a row per slug in the `reports` table. This is what the live site uses |
+| Intake model | `stub` when nothing is set | `INTAKE_PROVIDER=groq` + `GROQ_API_KEY` + `INTAKE_MODEL=openai/gpt-oss-120b` (what the live site uses), or OpenAI / Anthropic |
 
 Supabase table for the lead store:
 
@@ -81,20 +81,33 @@ create table leads (
 create index leads_email_hash_idx on leads (email, payload_hash, source);
 ```
 
+Supabase table for short links:
+
+```sql
+create table reports (
+  slug text primary key,
+  payload text not null,
+  created_at timestamptz default now()
+);
+alter table reports enable row level security;
+-- No policies: only the service role key can read or write, and it stays on the server.
+```
+
 Environment variables (all server-side, none needed to run the manual form):
 
 | Variable | Default | What it does |
 | --- | --- | --- |
-| `INTAKE_PROVIDER` | auto | `openai`, `anthropic` or `stub`. `stub` makes no network call and labels itself in the UI |
+| `INTAKE_PROVIDER` | auto | `openai`, `anthropic`, `groq` or `stub`. `stub` makes no network call and labels itself in the UI. `groq` is not auto-detected and has to be named |
 | `OPENAI_API_KEY` / `OPENAI_BASE_URL` | — | OpenAI or any OpenAI-compatible endpoint |
 | `ANTHROPIC_API_KEY` | — | Anthropic messages API |
-| `INTAKE_MODEL` | `gpt-6-luna` / `claude-haiku-5.5` | Model used for extraction |
+| `GROQ_API_KEY` | — | Groq's OpenAI-compatible endpoint. Needs `INTAKE_PROVIDER=groq` |
+| `INTAKE_MODEL` | per provider: `gpt-4o-mini`, `claude-haiku-5.5`, `llama-3.3-70b-versatile` | Model used for extraction. On Groq, set it: the default is a model free tiers no longer serve |
 | `LLM_DAILY_SPEND_CAP_USD` | `5` | Hard ceiling on intake spend per UTC day |
 | `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | Absolute origin used for OG image URLs and email links |
 | `LEAD_STORE` | `file` | `file`, `memory` or `supabase` |
-| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | — | PostgREST insert for leads |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | — | PostgREST access for the lead store and for short links |
 | `RESEND_API_KEY` / `EMAIL_FROM` | — | Real transactional email |
-| `REPORT_STORE` | `file` | `file` or `memory` |
+| `REPORT_STORE` | `file` | `file`, `memory` or `supabase` |
 | `DATA_DIR` | `.data` | Where the JSONL files live |
 
 With no key configured the intake returns a typed "not configured" result and the manual form keeps
@@ -168,6 +181,6 @@ marks which claims are proven and which still need a real provider, a real datab
 
 ## Sources
 
-Prices: each provider's own pricing page, checked 18 December 2026 — see
+Prices: each provider's own pricing page, checked 21 December 2026 — see
 [PRICING_SOURCES.md](PRICING_SOURCES.md) and `/pricing`. Quality: Artificial Analysis Intelligence
 Index, read the same day — see [MODEL_TIERS.md](MODEL_TIERS.md).
