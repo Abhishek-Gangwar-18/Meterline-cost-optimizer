@@ -287,25 +287,47 @@ export async function runIntake(
   };
 }
 
-export function providerFromEnv(env: Record<string, string | undefined> = process.env): IntakeProvider | null {
+
+export function providerFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): IntakeProvider | null {
   const modelIds = MODEL_IDS;
   const explicit = env.INTAKE_PROVIDER;
 
-  if (explicit === "stub") return stubProvider(modelIds);
+  if (explicit === "stub") {
+    return stubProvider(modelIds);
+  }
 
-  if (explicit === "openai" || (!explicit && env.OPENAI_API_KEY)) {
-    if (!env.OPENAI_API_KEY) return null;
+  // GROQ PROVIDER
+  if (explicit === "groq") {
+    if (!env.GROQ_API_KEY) return null;
+
     return openAICompatibleProvider({
-      name: "openai",
-      baseUrl: env.OPENAI_BASE_URL ?? "https://api.openai.com/v1",
-      apiKey: env.OPENAI_API_KEY,
-      model: env.INTAKE_MODEL ?? "gpt-6-luna",
+      name: "groq",
+      baseUrl: "https://api.groq.com/openai/v1",
+      apiKey: env.GROQ_API_KEY,
+      model: env.INTAKE_MODEL ?? "llama-3.3-70b-versatile",
       modelIds,
     });
   }
 
-  if (explicit === "anthropic" || (!explicit && env.ANTHROPIC_API_KEY)) {
+  // OPENAI PROVIDER
+  if (explicit === "openai") {
+    if (!env.OPENAI_API_KEY) return null;
+
+    return openAICompatibleProvider({
+      name: "openai",
+      baseUrl: env.OPENAI_BASE_URL ?? "https://api.openai.com/v1",
+      apiKey: env.OPENAI_API_KEY,
+      model: env.INTAKE_MODEL ?? "gpt-4o-mini",
+      modelIds,
+    });
+  }
+
+  // ANTHROPIC PROVIDER
+  if (explicit === "anthropic") {
     if (!env.ANTHROPIC_API_KEY) return null;
+
     return anthropicProvider({
       apiKey: env.ANTHROPIC_API_KEY,
       model: env.INTAKE_MODEL ?? "claude-haiku-5.5",
