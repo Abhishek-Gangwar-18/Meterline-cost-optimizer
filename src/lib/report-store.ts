@@ -1,19 +1,13 @@
+
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
  * Report storage for short links.
  *
- * The interface is the point: a slug maps to a validated workload payload, and
- * the store behind it is swappable. Two implementations ship:
- *
- * - MemoryReportStore: fast, dies with the process. Used by tests and available
- *   with REPORT_STORE=memory.
- * - FileReportStore: append-only JSONL in DATA_DIR, reloaded on boot, so short
- *   links survive a restart on a single box. This is the default.
- *
- * A multi-instance deployment needs a shared store (Postgres or D1) behind the
- * same interface; that arrives with the lead database.
+ * - MemoryReportStore: temporary storage for tests.
+ * - FileReportStore: persistent JSONL storage for local development.
+ * - SupabaseReportStore: shared Postgres storage for production.
  */
 
 export interface ReportStore {
@@ -26,11 +20,15 @@ const ALPHABET = "abcdefghijkmnopqrstuvwxyz23456789";
 
 function makeSlug(length = 10): string {
   const bytes = new Uint8Array(length);
+
   if (typeof crypto !== "undefined" && crypto.getRandomValues) {
     crypto.getRandomValues(bytes);
   } else {
-    for (let i = 0; i < length; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+    for (let i = 0; i < length; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
   }
+
   return Array.from(bytes, (byte) => ALPHABET[byte % ALPHABET.length]).join("");
 }
 
@@ -46,28 +44,38 @@ export class MemoryReportStore implements ReportStore {
 
   async put(payload: string): Promise<string> {
     this.evictExpired();
+
     let slug = makeSlug();
     while (this.entries.has(slug)) slug = makeSlug();
+
     this.entries.set(slug, { payload, createdAt: this.now() });
+
     if (this.entries.size > this.maxEntries) {
-      const oldest = [...this.entries.entries()].sort((a, b) => a[1].createdAt - b[1].createdAt)[0];
+      const oldest = [...this.entries.entries()].sort(
+        (a, b) => a[1].createdAt - b[1].createdAt,
+      )[0];
+
       if (oldest) this.entries.delete(oldest[0]);
     }
+
     return slug;
   }
 
   async get(slug: string): Promise<string | null> {
     const entry = this.entries.get(slug);
     if (!entry) return null;
+
     if (this.now() - entry.createdAt > this.ttlMs) {
       this.entries.delete(slug);
       return null;
     }
+
     return entry.payload;
   }
 
   private evictExpired(): void {
     const cutoff = this.now() - this.ttlMs;
+
     for (const [slug, entry] of this.entries) {
       if (entry.createdAt < cutoff) this.entries.delete(slug);
     }
@@ -95,13 +103,24 @@ export class FileReportStore extends MemoryReportStore {
   private async load(): Promise<void> {
     if (this.loaded) return;
     this.loaded = true;
+
     try {
       const raw = await readFile(this.path, "utf8");
+
       for (const line of raw.split("\n")) {
         if (!line.trim()) continue;
+
         try {
-          const row = JSON.parse(line) as { slug: string; payload: string; createdAt: number };
-          this.entries.set(row.slug, { payload: row.payload, createdAt: row.createdAt });
+          const row = JSON.parse(line) as {
+            slug: string;
+            payload: string;
+            createdAt: number;
+          };
+
+          this.entries.set(row.slug, {
+            payload: row.payload,
+            createdAt: row.createdAt,
+          });
         } catch {
           // Skip a torn line rather than failing the whole store.
         }
@@ -113,18 +132,24 @@ export class FileReportStore extends MemoryReportStore {
 
   override async put(payload: string): Promise<string> {
     await this.load();
+
     const slug = await super.put(payload);
     const entry = this.entries.get(slug);
+
     if (this.writable && entry) {
       try {
         await mkdir(this.dir, { recursive: true });
-        await appendFile(this.path, `${JSON.stringify({ slug, ...entry })}\n`, "utf8");
+        await appendFile(
+          this.path,
+          `${JSON.stringify({ slug, ...entry })}\n`,
+          "utf8",
+        );
       } catch {
-        // Read-only filesystem (some serverless runtimes): keep working in
-        // memory for this instance rather than failing the request.
+        // Read-only filesystem: retain in-memory behavior for this instance.
         this.writable = false;
       }
     }
+
     return slug;
   }
 
@@ -134,9 +159,130 @@ export class FileReportStore extends MemoryReportStore {
   }
 }
 
-export function reportStoreFromEnv(env: Record<string, string | undefined> = process.env): ReportStore {
-  if (env.REPORT_STORE === "memory") return new MemoryReportStore();
-  return new FileReportStore(env.DATA_DIR);
+export class SupabaseReportStore implements ReportStore {
+  readonly name = "supabase";
+
+  constructor(
+    private readonly url: string,
+    private readonly serviceKey: string,
+    private readonly table = "reports",
+    private readonly ttlMs = 7 * 24 * 60 * 60 * 1000,
+    private readonly now: () => number = () => Date.now(),
+    private readonly fetchImpl: typeof fetch = fetch,
+  ) {}
+
+  private get endpoint(): string {
+    return `${this.url.replace(/\/+$/, "")}/rest/v1/${this.table}`;
+  }
+
+  private headers(): Record<string, string> {
+    return {
+      "content-type": "application/json",
+      apikey: this.serviceKey,
+      authorization: `Bearer ${this.serviceKey}`,
+    };
+  }
+
+  async put(payload: string): Promise<string> {
+    // Retry slug collisions. The database primary key guarantees uniqueness
+    // across different Vercel instances.
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const slug = makeSlug();
+      const createdAt = new Date(this.now()).toISOString();
+
+      const response = await this.fetchImpl(this.endpoint, {
+        method: "POST",
+        headers: {
+          ...this.headers(),
+          prefer: "return=minimal",
+        },
+        body: JSON.stringify({
+          slug,
+          payload,
+          created_at: createdAt,
+        }),
+      });
+
+      if (response.ok) return slug;
+
+      // PostgreSQL unique violation: generate another slug and retry.
+      if (response.status === 409) continue;
+
+      throw new Error(
+        `Supabase report insert failed: ${response.status} ${await response.text()}`,
+      );
+    }
+
+    throw new Error("Could not generate a unique report slug after 5 attempts");
+  }
+
+  async get(slug: string): Promise<string | null> {
+    const query = new URLSearchParams({
+      select: "payload,created_at",
+      slug: `eq.${slug}`,
+      limit: "1",
+    });
+
+    const response = await this.fetchImpl(`${this.endpoint}?${query.toString()}`, {
+      method: "GET",
+      headers: this.headers(),
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `Supabase report lookup failed: ${response.status} ${await response.text()}`,
+      );
+    }
+
+    const rows = (await response.json()) as Array<{
+      payload: string;
+      created_at: string;
+    }>;
+
+    const row = rows[0];
+    if (!row) return null;
+
+    const createdAt = Date.parse(row.created_at);
+
+    if (
+      !Number.isFinite(createdAt) ||
+      this.now() - createdAt > this.ttlMs
+    ) {
+      return null;
+    }
+
+    return row.payload;
+  }
+}
+
+export function reportStoreFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): ReportStore {
+  const kind = env.REPORT_STORE ?? "file";
+
+  if (kind === "memory") {
+    return new MemoryReportStore();
+  }
+
+  if (kind === "supabase") {
+    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) {
+      throw new Error(
+        "REPORT_STORE=supabase requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY",
+      );
+    }
+
+    return new SupabaseReportStore(
+      env.SUPABASE_URL,
+      env.SUPABASE_SERVICE_ROLE_KEY,
+    );
+  }
+
+  if (kind === "file") {
+    return new FileReportStore(env.DATA_DIR);
+  }
+
+  throw new Error(`Unsupported REPORT_STORE value: ${kind}`);
 }
 
 export const reportStore: ReportStore = reportStoreFromEnv();
