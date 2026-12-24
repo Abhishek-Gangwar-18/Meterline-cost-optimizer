@@ -195,10 +195,17 @@ export async function runIntake(
       );
       deps.meter.record(estimateCallCostUsd(provider.model, result.usage));
       return { ok: true as const, result };
-    } catch (error) {
-      if (error instanceof TimeoutError) return { ok: false as const, kind: "timeout" as const };
-      return { ok: false as const, kind: "error" as const };
-    }
+    } } catch (error) {
+  console.error(
+    "[INTAKE PROVIDER ERROR]",
+    error instanceof Error ? error.message : String(error)
+  );
+
+  if (error instanceof TimeoutError)
+    return { ok: false as const, kind: "timeout" as const };
+
+  return { ok: false as const, kind: "error" as const };
+}
   }
 
   const first = await call();
